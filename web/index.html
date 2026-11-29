@@ -195,7 +195,7 @@ details.more { margin-top: 10px; color: var(--mute); font-size: 14.5px; } detail
 .book .problems li { display: list-item; border: 0; padding: 0; counter-increment: none; }
 .book .problems li::before { content: none; }
 
-/* a card's decision: two advisors' proposals, your own order, or let it be */
+/* a card's decision (v45): the careful advice, the risky advice, or your scribe */
 .advice { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 12px; margin-top: 12px; }
 .prop { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; align-items: start; text-align: left; width: 100%; background: rgba(44, 8, 25, .7); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px 14px 12px; }
 .prop:hover:not(:disabled), .prop:focus-visible { border-color: var(--gold); background: rgba(70, 18, 44, .85); }
@@ -206,6 +206,21 @@ details.more { margin-top: 10px; color: var(--mute); font-size: 14.5px; } detail
 .prop .say { font: 400 15.5px/1.45 var(--f-voice); color: var(--ink); }
 .prop .what { display: flex; align-items: center; gap: 8px; color: var(--gold-pale); font-size: 14.5px; }
 .prop .what small { color: var(--mute); }
+.advice.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 860px) { .advice.three { grid-template-columns: 1fr; } }
+.advice.three { align-items: start; }
+.advice.three .prop { align-content: start; }
+.scribe-tile { cursor: default; }
+.scribe-tile .bubble { text-align: left; }
+.scribe-tile:hover { border-color: var(--line); background: rgba(44, 8, 25, .7); }
+.scribe-tile textarea, .scribe-tile .row, .scribe-tile #ownans { grid-column: 1 / -1; }
+.scribe-tile textarea { min-height: 64px; }
+.quill { color: var(--gold-pale); display: block; width: 56px; height: 56px; }
+.scribe-tile .who { justify-content: flex-start; align-self: center; }
+.scribe-tile .row { justify-content: flex-start; }
+.scribe-tile .hint { grid-column: 1 / -1; margin: 0; color: var(--mute); font-size: 14px; }
+.scribe-tile .mode { font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--mute); border: 1px solid var(--faint); border-radius: 999px; padding: 1px 9px; }
+.scribe-tile .mode.ai { color: var(--good); border-color: rgba(159,220,174,.5); }
 .own { display: grid; gap: 6px; margin-top: 14px; }
 .own .row { gap: 8px; }
 .review { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 10px; }
@@ -1027,7 +1042,7 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
     $("veil").querySelectorAll("[data-way]").forEach((b) => (b.onclick = () => { addOrders([E.order(b.dataset.way === "treat" ? "treat_tribe" : "march_tribe", { tribe: id })]); closeVeil(); }));
   }
   function clearHere() {
-    if (phase !== "orders") { toast("Orders are given after the season's cards are read."); return; }
+    if (phase !== "orders") { toast("Orders come from the season's cards: take an advisor's advice or tell your scribe."); return; }
     addOrders([E.order("clear_land")]);
   }
   function plotInfo(id) {
@@ -1743,6 +1758,7 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
       <div class="body"><span class="title">${esc(c.title)}</span></div>${eff}</div></button>`;
   }
 
+  const QUILL = `<svg viewBox="0 0 48 48" width="56" height="56"><circle cx="24" cy="24" r="23" fill="rgba(15,20,48,.8)" stroke="currentColor" stroke-opacity=".5"/><path d="M33 9c-9 3-15 11-17 22l-2 7 2 1 3-6c8-2 14-8 16-17-3 2-6 3-9 3 3-2 6-5 7-10z" fill="currentColor"/><path d="M12 39h14" stroke="currentColor" stroke-width="1.5"/></svg>`;
   // ---------- what the engine asks of the page ----------
   let seasonCards = [];
   const ui = {
@@ -1778,21 +1794,22 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
       const hasEff = Object.keys(c.rolled || c.effects || {}).length;
       box.innerHTML = `<p class="eyebrow">${E.DECK_LABEL[c.deck]} · ${i + 1} of ${seasonCards.length}</p><h2>${esc(c.title)}</h2>
         ${hasEff ? `<div class="chips">${effChips(c.rolled || c.effects)}</div>` : ""}
-        <div class="advice">${list.map((p, k) => { const a = E.ADVISORS[p.who];
-          return `<button class="prop" type="button" data-i="${k}" title="“${esc(p.say)}”">${coin(p.who)}<span class="who">${esc(a.name)} <span class="tag ${p.risk}">${p.risk}</span></span>
+        <div class="advice three">${["moderate", "risky"].map((risk) => { const k = list.findIndex((p) => p.risk === risk), p = list[k];
+          if (!p) return risk === "risky" && !list.length ? "" : `<button class="prop letbe" type="button" id="letbe"><span class="who" style="grid-column:1/-1">Let it be <span class="tag">nothing to pay for</span></span>${checkHTML(letbe)}</button>`;
+          const a = E.ADVISORS[p.who];
+          return `<button class="prop" type="button" data-i="${k}" title="“${esc(p.say)}”">${coin(p.who)}<span class="who">${esc(a.name)} <span class="tag ${p.risk}">${p.risk === "moderate" ? "careful" : "risky"}</span></span>
             <span class="what">${orderIcon(p.order, 30)}<span>${esc(E.describe(s, p.order))} <small>· ${esc(costText(p.order))}</small></span></span>
-            ${checkHTML(p.check)}</button>`; }).join("")
-          || `<p class="sum">Nothing we can afford.</p>`}
-          <button class="prop letbe" type="button" id="letbe"><span class="who" style="grid-column:1/-1">Let it be</span>${checkHTML(letbe)}</button></div>
-        <details class="more own"><summary>Or your own order</summary>
-          <textarea id="ownwords" aria-label="Your own order" placeholder="${tone === "bad" ? "Buy 2 months of grain from the merchants" : "Plant olives"}"></textarea>
-          <div class="row"><button class="btn small" type="button" id="owngo">Ask the scribe</button></div>
-          <div id="ownans"></div></details>`;
+            ${checkHTML(p.check)}</button>`; }).join("")}
+          <div class="prop scribe-tile"><span class="quill" aria-hidden="true">${QUILL}</span><span class="who">Your scribe <span class="mode${sampleReady ? " ai" : ""}" id="scribemode">${sampleReady ? "AI scribe" : "word scribe"}</span></span>
+            <p class="hint">Your own order, in your own words.</p>
+            <textarea id="ownwords" aria-label="Tell your scribe what to do" placeholder="${tone === "bad" ? "Buy 2 months of grain from the merchants" : "Plant olives"}"></textarea>
+            <div class="row"><button class="btn small" type="button" id="owngo">Ask the scribe</button></div>
+            <div id="ownans"></div></div></div>`;
       box.hidden = false;
       box.scrollIntoView({ behavior: reduce() ? "auto" : "smooth", block: "nearest" });
       const pick = await new Promise((res) => {
-        box.querySelectorAll(".prop").forEach((b) => (b.onclick = () => res({ kind: "advice", i: +b.dataset.i })));
-        $("letbe").onclick = () => res({ kind: "none" });
+        box.querySelectorAll("button.prop[data-i]").forEach((b) => (b.onclick = () => res({ kind: "advice", i: +b.dataset.i })));
+        const lb = $("letbe"); if (lb) lb.onclick = () => res({ kind: "none" });
         $("owngo").onclick = async () => {
           const text = $("ownwords").value.trim(); if (!text) return;
           const say = (m, wait) => ($("ownans").innerHTML = `<div class="bubble${wait ? " wait" : ""}">${esc(m)}</div>`);
@@ -1803,7 +1820,7 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
           const o = r.orders[0], problem = E.canDo(s, o);
           if (problem) { say(`${r.reply}\n\nBut it cannot be done: ${problem}`); return; }
           const ch = E.checkFor(s, c, { kind: "order", order: o });
-          $("ownans").innerHTML = `<div class="bubble">${esc(r.reply)}</div><button class="prop" type="button" id="owncommit" style="margin-top:8px"><span class="what" style="grid-column:1/-1">${orderIcon(o, 30)}<span>${esc(E.describe(s, o))}</span></span>${checkHTML(ch)}</button>`;
+          $("ownans").innerHTML = `<div class="bubble">${esc(r.reply)}</div><button class="prop" type="button" id="owncommit" style="margin-top:8px"><span class="who" style="grid-column:1/-1">Give this order</span><span class="what" style="grid-column:1/-1">${orderIcon(o, 30)}<span>${esc(E.describe(s, o))} <small>· ${esc(costText(o))}</small></span></span>${checkHTML(ch)}</button>`;
           $("owncommit").onclick = () => res({ kind: "order", order: o });
         };
       });
@@ -1813,7 +1830,7 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
     },
     async decided(c, i, pick, check) {
       const eff = $("card-" + i).querySelector(".eff");
-      const text = pick.kind === "option" ? "Answered" : pick.kind === "advice" ? "Advice taken" : pick.kind === "order" ? "Your own order" : "Let it be";
+      const text = pick.kind === "option" ? "Answered" : pick.kind === "advice" ? "Advice taken" : pick.kind === "order" ? "The scribe's order" : "Let it be";
       eff.className = "eff pending"; eff.textContent = `${text} · ${check.chance}% on the ${check.die} die`;
       refresh(s.before);
     },
@@ -2007,7 +2024,7 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
       $("cards").innerHTML = cards.map((c, i) => cardHTML(c, i, true)).join("");
       $("cardhint").textContent = "This season's cards, already dealt with.";
     }
-    $("cardhint").textContent = "The three cards are dealt with. One order of your own, below, then the season ends.";
+    $("cardhint").textContent = "The three cards are dealt with. End the season below.";
     if (s.over) { seal([]); return; }
     ordersPhase();
     $("orders").scrollIntoView({ behavior: reduce() ? "auto" : "smooth", block: "start" });
@@ -2019,43 +2036,24 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
     ["Gods and Rome", ["visit_temple", "hold_festival", "honour_tiberius", "honour_rome"]], ["The council", ["listen_sages"]]];
   const PLAN_MARK = { bold: "A", prudent: "B" };
   let plansNow = [];
-  function ordersPhase() {
-    phase = "orders";
+  function ordersPhase() {   // v45: no order of your own after the cards; the three card decisions are the season
+    phase = "ending";
     ({ wants, say } = E.council(s));
     refresh(s.before);
     const box = $("orders");
     box.hidden = false;
-    const sugs = E.suggestions(s);
-    const costText = (o) => { const [c0, m] = E.costOf(s, o); return [c0 ? E.intc(c0) + " den" : "", ...Object.entries(m).map(([g, q]) => `${q} ${E.nameOf(g).toLowerCase()}`)].filter(Boolean).join(", ") || "costs nothing"; };
-    box.innerHTML = `<h2>One order of your own</h2>
-      <div class="sugs" style="margin-top:12px">${sugs.map((p, k) => { const a = E.ADVISORS[p.who];
-        return `<button class="prop" type="button" data-sug="${k}" title="“${esc(p.say)}”">${coin(p.who)}<span class="who">${esc(a.name)}</span>
-          <span class="what">${orderIcon(p.order, 30)}<span>${esc(E.describe(s, p.order))} <small>· ${esc(costText(p.order))}</small></span></span></button>`; }).join("")
-        || `<p class="sum">Nothing the chest can pay for.</p>`}</div>
-      <div class="row" style="margin-top:10px"><button class="btn small quiet" type="button" id="allacts">All actions…</button></div>
-      <details class="more scribe"><summary>Speak to your scribe <span class="mode" id="scribemode">${sampleReady ? "AI scribe" : "word scribe"}</span></summary>
-        <textarea id="words" aria-label="Speak to your scribe" placeholder="“Send wine to Aquileia”"></textarea>
-        <div class="row"><button class="btn small" type="button" id="read">Ask the scribe</button></div>
-        <div id="answer"></div></details>
-      <div id="bookcol" style="margin-top:14px"></div>`;
-    $("orders").querySelectorAll("[data-sug]").forEach((b) => (b.onclick = () => addOrders([sugs[+b.dataset.sug].order])));
-    $("allacts").onclick = allActions;
-    $("read").onclick = async () => {
-      const text = $("words").value.trim(); if (!text) return;
-      const out = $("answer");
-      out.innerHTML = `<div class="bubble wait">The scribe is writing…</div>`; $("read").disabled = true;
-      const r = await askScribe(text, (s.season_outcomes || []).length ? `This season's dice: ${s.season_outcomes.join("; ")}. Help the governor make good the losses or make the most of the successes.` : "");
-      $("read").disabled = false;
-      out.innerHTML = `<div class="bubble">${esc(r.reply)}</div>`;
-      if (r.orders.length) addOrders(r.orders);
-    };
-    renderBook();
-    if (s.heed) {   // the haruspex's advice, accepted last season, goes into the orders
+    let promised = null, cannot = "";
+    if (s.heed) {   // the haruspex's advice, accepted last season, is carried out now
       const o = s.heed; s.heed = null; save();
       const [ok, probs] = E.validate(s, [o]);
-      if (ok.length) { addOrders([o]); bigNotice({ aid: "priest", title: "As you promised", html: `<p class="voice" style="margin:0">“The gods are watching, Governor. Your order is written: ${esc(E.describe(s, o))}.” You may change it.</p>`, btn: "Seal it later" }); }
-      else bigNotice({ aid: "priest", title: "The advice cannot be done now", html: `<p class="voice" style="margin:0">“${esc(E.describe(s, o))}: ${esc(probs[0] || "not possible this season")}. Try again before the year is out.”</p>` });
+      if (ok.length) promised = o; else cannot = `${E.describe(s, o)}: ${probs[0] || "not possible this season"}`;
     }
+    box.innerHTML = `<h2>The season is decided</h2>
+      <p class="sum" style="margin:0">Your three decisions are made. End the season to see what the year brings.</p>
+      ${promised ? `<div class="chosen" style="margin-top:12px"><p class="eyebrow" style="margin:0">As you promised the haruspex</p><div class="what">${orderIcon(promised, 36)}<span>${esc(E.describe(s, promised))}</span></div></div>` : ""}
+      ${cannot ? `<p class="sum" style="margin:10px 0 0">The haruspex's advice cannot be done now: ${esc(cannot)}.</p>` : ""}
+      <div class="row" style="margin-top:12px"><button class="btn" type="button" id="sealit">End the season</button></div>`;
+    $("sealit").onclick = () => seal(promised ? [promised] : []);
   }
   /** Every action, for those who want them all: grouped, in a dialog. */
   function allActions() {
@@ -2136,7 +2134,7 @@ Reply with only JSON: {"reply": "your words", "orders": []}`;
   }
 
   function buildPicker(zone) {
-    if (phase !== "orders") { toast("Orders are given after the season's cards are read."); return; }
+    if (phase !== "orders") { toast("Orders come from the season's cards: take an advisor's advice or tell your scribe."); return; }
     const base = E.validate(s, book)[0].length;
     const rows = E.BUILDING_LIST.filter((b) => b.id !== "forum" && (!zone || b.zone === zone || (zone === "town" && b.zone === "ring"))).map((b) => {
       const c = E.num(b.cost_treasury), mats = E.parseList(b.cost);
@@ -2153,7 +2151,7 @@ Reply with only JSON: {"reply": "your words", "orders": []}`;
   }
 
   function convoyBuilder(townId) {
-    if (phase !== "orders") { toast("Orders are given after the season's cards are read."); return; }
+    if (phase !== "orders") { toast("Orders come from the season's cards: take an advisor's advice or tell your scribe."); return; }
     let town = townId || E.TOWNS[0].id;
     const draw = () => {
       const t = E.TOWN[town];
@@ -2188,7 +2186,7 @@ Reply with only JSON: {"reply": "your words", "orders": []}`;
   }
 
   function merchantBuilder() {
-    if (phase !== "orders") { toast("Orders are given after the season's cards are read."); return; }
+    if (phase !== "orders") { toast("Orders come from the season's cards: take an advisor's advice or tell your scribe."); return; }
     if (E.seasonOf(s.turn)[0].sailing === "no") { toast("No merchant ships call in winter (mare clausum)."); return; }
     const rows = E.MERCHANT_GOODS.map((g) => `<tr><td>${esc(E.nameOf(g))}${g === "grain" ? " (months)" : ""}</td><td>${E.intc(E.merchantPrice(g))}</td><td>${g === "grain" ? s.grain.toFixed(1) : Math.trunc(s[g] || 0)}</td><td><input type="number" min="0" max="${E.MERCHANT_LOAD}" value="0" data-buy="${g}" aria-label="Buy ${esc(E.nameOf(g))}"></td></tr>`).join("");
     openVeil(`<div class="dialog wide" role="dialog" aria-label="Buy from passing merchants"><h2>Buy from passing merchants</h2>
