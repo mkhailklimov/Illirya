@@ -353,10 +353,13 @@
   const decreeIs = (...ids) => (o) => ids.includes(o.id);
   const buildOf = (...kinds) => (o) => o.id === "build" && kinds.includes(o.building);
 
+  /** v54: the tribute follows the census: 3,000 denarii, and a denarius a head above 4,000 people (in hundreds). */
+  const TRIBUTE_PER_HEAD = 1, TRIBUTE_CENSUS = 4000;
+  const tributeOf = (s) => TRIBUTE + Math.max(0, Math.round((s.people - TRIBUTE_CENSUS) * TRIBUTE_PER_HEAD / 100) * 100);
   /** Rome's tribute: how much, when, and what happens if the chest is short. */
   function tributeInfo(s) {
-    const t = turnsToTribute(s), due = TRIBUTE + (s.tribute_debt || 0);
-    return { amount: TRIBUTE, debt: s.tribute_debt || 0, due, inTurns: t, season: "Summer", grace: s.tribute_grace === s.turn || s.tribute_grace === s.turn + 1 ? s.tribute_grace : null,
+    const t = turnsToTribute(s), due = tributeOf(s) + (s.tribute_debt || 0);
+    return { amount: tributeOf(s), base: TRIBUTE, perHead: TRIBUTE_PER_HEAD, census: TRIBUTE_CENSUS, debt: s.tribute_debt || 0, due, inTurns: t, season: "Summer", grace: s.tribute_grace === s.turn || s.tribute_grace === s.turn + 1 ? s.tribute_grace : null,
       graceLeft: abilityReady(s, "treasurer"), paidFavour: TRIBUTE_PAID_FAVOUR, missedFavour: TRIBUTE_MISSED_FAVOUR, penalty: TRIBUTE_DEBT_PENALTY, short: Math.max(0, due - s.treasury) };
   }
   function council(s) {
@@ -364,7 +367,7 @@
     const [season] = seasonOf(s.turn);
     const ttt = turnsToTribute(s);
     const income = s.people * TAX_RATES[s.tax][0] - s.army * ARMY_PAY;
-    const due = TRIBUTE + s.tribute_debt;
+    const due = tributeOf(s) + s.tribute_debt;
     const money = (o) => decreeIs("raise_taxes", "hear_petitions")(o) || sellsAny(o);
     if (s.tribute_grace === s.turn) { say.treasurer = `Rome's season of grace ends now: ${intc(due)} denarii are due this season.`; wants.treasurer = money; }
     else if (s.treasury + income * (ttt + 1) < due) { say.treasurer = `At this rate we cannot pay Rome's ${intc(due)} denarii when the tribute falls due.`; wants.treasurer = money; }
@@ -657,7 +660,7 @@
   }
   function situation(s) {
     const [season] = seasonOf(s.turn);
-    const due = TRIBUTE + s.tribute_debt;
+    const due = tributeOf(s) + s.tribute_debt;
     if (s.grain < 2) return `Governor, the granaries hold barely ${s.grain.toFixed(1)} months of grain. The people fear hunger.`;
     if (season.tribute_due === "yes" && s.treasury < due) return `Governor, Rome expects ${intc(due)} denarii this season and the chest holds ${intc(s.treasury)}.`;
     if (s.loyalty < 35) return "Governor, the townspeople mutter against you in the forum.";
@@ -1277,6 +1280,7 @@
     s.treasury -= cost; s.army += n; s.loyalty -= 1;
     notes.push(`${n} former ${what} take the oath and join the cohorts: hard men who know the coast (${intc(cost)} denarii).`);
   }
+  const LOYALTY_WEAR = [60, 75, 90], FAVOUR_WEAR = 70;   // v54: above these, contentment and Rome's goodwill wear off each season
   const REBELLION_BELOW = 50, PARLEY_DC = 15, REBEL_SHARE = .12, PEACE_UNTIL = 60, PEACE_LOYALTY = 2;
   const REP_LABEL = { just: "stern but just", cruel: "a cruel tyrant", weak: "a weak ruler" };
   /** How loyalty moves on its own this season, part by part (shown in the ledger). Cards, orders and battles come on top. */
@@ -1287,6 +1291,7 @@
     if (b) parts.push(["the temple and the baths", b]);
     if (!hunger && s.grain >= 3 && s.calamity_turn !== s.turn && s.loyalty < PEACE_UNTIL) parts.push(["peace and bread", PEACE_LOYALTY]);
     if (rep0.drift) parts.push([REP_LABEL[rep0.id], rep0.drift]);
+    const wear = LOYALTY_WEAR.filter((x) => s.loyalty > x).length; if (wear) parts.push(["good times taken for granted", -wear]);   // v54
     return parts;
   }
   /** The town rises: talk, or fight your own people. Winning costs half the town. */
@@ -1662,7 +1667,7 @@
     const graceEnds = s.tribute_grace === s.turn;
     if (season.tribute_due === "yes" || graceEnds) {
       delete s.tribute_grace;
-      const due = TRIBUTE + s.tribute_debt;
+      const due = tributeOf(s) + s.tribute_debt;
       if (s.treasury < due && !graceEnds && await offerAbility(s, "treasurer", `The chest holds ${intc(s.treasury)} of ${intc(due)}. Shall I beg Rome for one more season?`)) {
         s.tribute_grace = s.turn + 1; notes.push(`Felix wins a season's grace from Rome: the tribute of ${intc(due)} denarii is due next season.`);
       } else if (s.treasury >= due) {
@@ -1724,6 +1729,7 @@
     s.loyalty += lparts.reduce((a, [, v]) => a + v, 0);
     s.loyalty_parts = lparts;
     s.favour += stat(s, "favour");
+    if (s.favour > FAVOUR_WEAR) { s.favour -= 1; notes.push("Rome's memory is short: favour −1."); }   // v54
     if (reputation(s).id === "weak") { s.favour -= 1; notes.push("Rome hears that the governor lets pirates and brigands go: favour −1."); }   // v16
     if (s.loyalty < UNREST_BELOW) { s.favour += UNREST_FAVOUR; notes.push("Unrest in the streets; Rome hears of it."); }
     if (s.army < ORDER_ARMY) s.favour += ORDER_FAVOUR;
@@ -2064,13 +2070,20 @@
   /** v52: tribute advice: when the chest will not cover Rome's due within two seasons, Felix's careful answer on every card is money. */
   function tributeAdvice(s) {
     const ttt = turnsToTribute(s); if (ttt === undefined || ttt > 2) return null;
-    const due = TRIBUTE + (s.tribute_debt || 0), income = s.people * TAX_RATES[s.tax][0] - (s.army + troopsOf(s).slingers) * ARMY_PAY;
+    const due = tributeOf(s) + (s.tribute_debt || 0), income = s.people * TAX_RATES[s.tax][0] - (s.army + troopsOf(s).slingers) * ARMY_PAY;
     const gap = due - (s.treasury + Math.max(0, income) * ttt);
     if (gap <= 0) return null;
     const sale = ttt >= 1 ? sellConvoy(s, ["wine", "oil", "fish", "cloth", "salt", "timber", "iron"], { wine: FESTIVAL_WINE_KEEP, timber: 20, iron: 10 }) : null;   // a convoy is back in a season
     const tax = s.tax === "low" && s.loyalty >= 58 ? order("raise_taxes") : null;   // back to normal only: high taxes bring rebellion
     const o = [sale, tax].find((x) => x && !canDo(s, x));
     return o ? { o, due, gap: Math.round(gap), ttt } : null;
+  }
+  /** v54: loyalty advice: near the rebellion line, the careful answer on every card calms the town. */
+  const LOYALTY_ADVICE = 57;
+  function loyaltyAdvice(s) {
+    if (s.loyalty >= LOYALTY_ADVICE && !s.restless) return null;
+    const o = [s.last_festival !== s.turn - 1 ? order("hold_festival") : null, s.tax !== "low" ? order("lower_taxes") : null, order("hear_petitions")].find((x) => x && !canDo(s, x));
+    return o || null;
   }
   /** The two proposals for a card that asks no question of its own. */
   function proposals(s, c) {
@@ -2080,8 +2093,15 @@
       land: [b("wheat"), b("houses"), order("hear_petitions"), order("recruit"), order("train_slingers"), b("woodcutters"), order("hang_brigands")],
       omen: [order("visit_temple"), order("honour_tiberius"), order("listen_sages"), order("honour_rome"), order("hold_festival"), b("temple")] }[c.deck] || [];
     const inDeck = (x) => domainOf(x) === c.deck || (c.deck === "omen" && x.id === "lower_taxes");
-    const gf = grainAdvice(s), payFix = !(gf && gf.urgent) && tributeAdvice(s);   // v47: hunger first, then Rome's tribute (v52), then fields for the years ahead (v53)
-    const grainFix = gf && (gf.urgent || !payFix) ? gf.o : null;
+    // v54 order: hunger ahead, then a restless town, then Rome's tribute, then fields for the years ahead, then a town merely murmuring
+    const gf = grainAdvice(s), urgentCalm = s.restless || s.loyalty < LOYALTY_ADVICE - 4;
+    let calm = !(gf && gf.urgent) && urgentCalm && loyaltyAdvice(s);
+    const payFix = !(gf && gf.urgent) && !calm && tributeAdvice(s);
+    const grainFix = gf && (gf.urgent || (!payFix && !calm)) ? gf.o : null;
+    if (!grainFix && !payFix && !calm) calm = loyaltyAdvice(s);
+    if (calm) out.push({ who: "priest", risk: "moderate", order: calm, calm: true,
+      say: s.restless ? `The town is restless, Governor: loyalty ${Math.round(s.loyalty)}, and below ${REBELLION_BELOW} for a season already. If it is still below at the season's end, they rise. Whatever this card brings, ${lower(describe(s, calm))} first.`
+        : `Loyalty is ${Math.round(s.loyalty)}; below ${REBELLION_BELOW} for two seasons, the town rises. Whatever this card brings, let us ${lower(describe(s, calm))} first.` });
     if (grainFix) out.push({ who: "economist", risk: "moderate", order: grainFix, grain: true,
       say: gf.urgent ? (s.grain < GRAIN_ADVICE ? `Only ${s.grain.toFixed(1)} months of grain, Governor. Whatever this card brings, the people must eat first.`
           : `We have ${s.grain.toFixed(1)} months of grain, but before next Summer's harvest it runs out${seasonOf(s.turn)[0].sailing === "yes" ? ", and in Winter no ship comes" : ""}. Whatever this card brings, let us lay in grain now.`)
@@ -2089,7 +2109,7 @@
     if (payFix) out.push({ who: "treasurer", risk: "moderate", order: payFix.o, tribute: true,
       say: `Rome wants ${intc(payFix.due)} denarii ${payFix.ttt === 0 ? "this season" : `in ${payFix.ttt} season${payFix.ttt > 1 ? "s" : ""}`}, and we shall be ${intc(payFix.gap)} short. Whatever this card brings, let us ${lower(describe(s, payFix.o))} first.` });
     for (const [who, risk] of [[mod, "moderate"], [risky, "risky"]]) {
-      if (risk === "moderate" && (grainFix || (payFix && !grainFix))) continue;
+      if (risk === "moderate" && (grainFix || calm || payFix)) continue;
       const fit = (ca && ca[who] ? ca[who](s) : []).find((x) => x && !canDo(s, x) && !out.some((p) => sameOrder(p.order, x)));   // first what answers the card
       const o = fit || wishes(s, who, tone).concat(fallback).find((x) => x && inDeck(x) && !canDo(s, x) && !out.some((p) => sameOrder(p.order, x)));
       const said = fit && ca.say && ca.say[adviceKey(fit)];
@@ -2405,9 +2425,9 @@
     const goods = GOODS.filter((g) => s[g] > 0).map((g) => `${g} ${Math.trunc(s[g])}`).join(", ");
     const tribes = TRIBES.map((t) => `${t.id} (${t.name}): ${tribeState(s, t.id).state}${hostile(s, t.id) ? ", hostile" : ""}`).join("; ");
     return [`Season: ${season.season} AD ${year} (turn ${s.turn} of ${END_TURN}); emperor ${emperorOf(s.turn)}; sailing ${season.sailing === "yes" ? "open" : "closed (winter)"}; wind ${w.latin} from the ${w.from}.`,
-      `Numbers: grain ${s.grain.toFixed(1)} months, treasury ${Math.trunc(s.treasury)} denarii, people ${Math.trunc(s.people)} (housing ${housing(s)}), loyalty ${Math.round(s.loyalty)}/100, Roman favour ${Math.round(s.favour)}/100, army ${Math.trunc(s.army)}, ships ${Math.trunc(s.ships)} (${Math.trunc(s.ships) - shipsAtSea(s)} in harbour, berths ${berths(s)}), tax ${s.tax}, tribute ${TRIBUTE} due each Summer${s.tribute_debt ? `, debt ${s.tribute_debt}` : ""}.`,
+      `Numbers: grain ${s.grain.toFixed(1)} months, treasury ${Math.trunc(s.treasury)} denarii, people ${Math.trunc(s.people)} (housing ${housing(s)}), loyalty ${Math.round(s.loyalty)}/100, Roman favour ${Math.round(s.favour)}/100, army ${Math.trunc(s.army)}, ships ${Math.trunc(s.ships)} (${Math.trunc(s.ships) - shipsAtSea(s)} in harbour, berths ${berths(s)}), tax ${s.tax}, tribute ${tributeOf(s)} due each Summer${s.tribute_debt ? `, debt ${s.tribute_debt}` : ""}.`,
       `Stores: ${goods || "empty"}.`, `Buildings: ${blds}. Plots: town ${plotsUsed(s, "town")}/${TOWN_PLOTS}, fields ${plotsUsed(s, "field")}/${fieldPlots(s)}.`,
-      `Tribes beyond the fields: ${tribes}.`, `Tribute: ${TRIBUTE} denarii to Rome every Summer (next in ${turnsToTribute(s)} season(s))${s.tribute_debt ? `, plus ${s.tribute_debt} owed` : ""}.`, `Army: ${Math.trunc(s.army)} infantry, ${troopsOf(s).slingers} slingers, ${troopsOf(s).archers} archers, ${troopsOf(s).cavalry} horsemen, ${troopsOf(s).engines} scorpions, ${troopsOf(s).ballistae} ballistae; kit: ${Object.keys(s.kit || {}).join(", ") || "plain"}; experience ${s.army_xp || 0}/6, morale ${s.morale || 0}.`, `The city: ${CITY.traits}${built(s, "arx") ? " The citadel stands." : ""}`].join("\n");
+      `Tribes beyond the fields: ${tribes}.`, `Tribute: ${tributeOf(s)} denarii to Rome every Summer (it grows with the census) (next in ${turnsToTribute(s)} season(s))${s.tribute_debt ? `, plus ${s.tribute_debt} owed` : ""}.`, `Army: ${Math.trunc(s.army)} infantry, ${troopsOf(s).slingers} slingers, ${troopsOf(s).archers} archers, ${troopsOf(s).cavalry} horsemen, ${troopsOf(s).engines} scorpions, ${troopsOf(s).ballistae} ballistae; kit: ${Object.keys(s.kit || {}).join(", ") || "plain"}; experience ${s.army_xp || 0}/6, morale ${s.morale || 0}.`, `The city: ${CITY.traits}${built(s, "arx") ? " The citadel stands." : ""}`].join("\n");
   }
   function rulesText(s) {
     const dec = DECREES.map((d) => `- ${d.id}: ${d.id === "honour_tiberius" ? `Decree honouring ${emperorOf(s.turn)}` : d.name}; ${num(d.cost_treasury) ? num(d.cost_treasury) + " den" : "no denarii"}${d.cost ? ", " + d.cost : ""}. ${String(d.notes).replace("DRAFT. ", "")}`).join("\n");
@@ -2521,7 +2541,7 @@
   let ui = null;
   window.Engine = {
     setUI: (u) => { ui = u; }, MAX_ORDERS, FREE_ORDERS, CORE, GOODS, GOOD, NUMBERS, RULES, DECREES, DECREE, BLD, BLD_IDS, BUILDING_LIST, ADVISORS, WINDS, TOWNS, TOWN,
-    COUNCIL_ORDER, DECK_LABEL, TOWN_PLOTS, FIELD_PLOTS, FIELD_PLOTS_MAX, MERCHANT_LOAD, MERCHANT_GOODS, merchantPrice, fieldPlots, MOOD_MAX, CURRENT_TEXT, TRIBUTE, SHIP_LOAD, GRAIN_LOAD, VOYAGE_TARGET,
+    COUNCIL_ORDER, DECK_LABEL, TOWN_PLOTS, FIELD_PLOTS, FIELD_PLOTS_MAX, MERCHANT_LOAD, MERCHANT_GOODS, merchantPrice, fieldPlots, MOOD_MAX, CURRENT_TEXT, TRIBUTE, tributeOf, SHIP_LOAD, GRAIN_LOAD, VOYAGE_TARGET,
     newGame, seasonOf, rollWeather, revealCards, council, plans, situation, validate, totals, describe, order, costOf, priceAt, loads,
     sailing, abilityState, updateMoods, applyDecrees, resolve, clampAndCheck, wordParse, fmt, intc, pct, housing, berths, shipsAtSea,
     plotsUsed, effectsText, num, parseList, nameOf, unitOf, buildingState, listText, playCards, proposals, canDo, giveOrder, cardTone,

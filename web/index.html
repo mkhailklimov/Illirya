@@ -717,7 +717,7 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
   }
   function tributeDialog() {
     const T = E.tributeInfo(s);
-    openVeil(`<div class="dialog" role="dialog" aria-label="Tribute to Rome"><p class="eyebrow" style="margin:0">Rome's tribute</p><h2 style="margin:0">${E.intc(T.amount)} denarii, every Summer</h2>
+    openVeil(`<div class="dialog" role="dialog" aria-label="Tribute to Rome"><p class="eyebrow" style="margin:0">Rome's tribute</p><h2 style="margin:0">${E.intc(T.amount)} denarii, every Summer</h2><p style="margin:0;color:var(--mute);font-size:14px">It grows with the census: ${E.intc(T.base)} denarii, and ${T.perHead} a head for every townsman above ${E.intc(T.census)}.</p>
       <p style="margin:0">Once a year, at the end of the Summer season, Felix sends ${E.intc(T.amount)} denarii to Rome from the chest${T.debt ? `, and this year also the ${E.intc(T.debt)} still owed from last year` : ""}. ${T.inTurns === 0 ? "It falls due this season." : `The next payment is in ${T.inTurns} season${T.inTurns > 1 ? "s" : ""}.`}</p>
       <ul class="notes" style="margin:0"><li><b style="font-weight:400;color:var(--good)">If the chest holds enough:</b> the tribute sails for Rome and Roman favour rises by ${T.paidFavour}.</li>
       <li><b style="font-weight:400;color:var(--gold-pale)">If it is short:</b> Felix can beg Rome for a season's grace, once in the whole governorship${T.graceLeft ? " (he still can)" : " (already used, or he is sulking)"}: the tribute moves to Autumn, with no penalty.</li>
@@ -2381,7 +2381,7 @@ Reply with only JSON: {"reply": "your words", "orders": []}`;
       <details class="more"><summary>How to play</summary>
         <p>Each turn is one season. Three cards are turned over: the land, the sea and the gods. On each, two of your council propose what to do, and you see the chance of each. Then three dice fall together, and you give one more order of your own.</p>
         <p>Letters from Rome arrive on their true dates, from the fall of Sejanus to the Dacian war. Your council grows old with you: advisors learn with the years, and when one dies a younger man takes his place. You are 31; you govern until you die in AD 89, unless you win first.</p>
-        <p>Things take time: a harbour takes two years, a temple three, vines give their first wine after a year. You lose if Roman favour reaches 0, if the town rises while the garrison is under 100 men, or after two hungry seasons in a row. The tribute of ${E.intc(E.TRIBUTE)} denarii falls due each summer.</p></details>
+        <p>Things take time: a harbour takes two years, a temple three, vines give their first wine after a year. You lose if Roman favour reaches 0, if the town rises while the garrison is under 100 men, or after two hungry seasons in a row. The tribute of ${E.intc(E.TRIBUTE)} denarii falls due each summer, and it grows as the town grows.</p></details>
       <div class="row"><label class="sum" for="govname">Your name, Governor</label><input id="govname" type="text" maxlength="40" placeholder="for the hall of fame" value="${esc(s.gov_name || "")}">
         <button class="btn" type="button" id="begin">Take up the governorship</button></div></section>`;
     $("begin").onclick = () => { s.gov_name = $("govname").value.trim().slice(0, 40); startSeason(); };
