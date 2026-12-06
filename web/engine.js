@@ -229,7 +229,10 @@
   /** Goods the passing merchants sell (no luxuries), and their price at the quay. */
   const MERCHANT_GOODS = ["grain"].concat(GOODS_LIST.filter((g) => g.origin !== "luxury").map((g) => g.id));
   const merchantPrice = (g) => Math.round((g === "grain" ? GRAIN_PRICE : num(GOOD[g].price)) * MERCHANT_MARKUP);
-  const merchantCost = (o) => Object.entries(o.buy || {}).reduce((t, [g, q]) => t + q * merchantPrice(g), 0);
+  const GRAIN_TIERS = [[2, 1.5], [2, 2], [Infinity, 2.5]];   // v57: the merchants' grain dearer the more you take in one season
+  const grainMonthPrice = (k) => { let n = k; for (const [m, x] of GRAIN_TIERS) { if (n < m) return Math.round(GRAIN_PRICE * x); n -= m; } return Math.round(GRAIN_PRICE * GRAIN_TIERS[GRAIN_TIERS.length - 1][1]); };   // the k-th month (from 0)
+  const merchantGrainCost = (q) => Array.from({ length: Math.max(0, Math.trunc(q)) }, (_, k) => grainMonthPrice(k)).reduce((a, v) => a + v, 0);
+  const merchantCost = (o) => Object.entries(o.buy || {}).reduce((t, [g, q]) => t + (g === "grain" ? merchantGrainCost(q) : q * merchantPrice(g)), 0);
   const shipsAtSea = (s) => s.convoys.length;
   const SHIPS_MAX = 6, TRIREME_UPKEEP = 40, TRIREME_CUT = .15, TRIREMES_COUNT = 2;   // rules v11: one harbour, six berths, merchant galleys and triremes together
   const berths = (s) => Math.min(SHIPS_MAX, Math.trunc(stat(s, "ships_cap")));
@@ -625,8 +628,10 @@
     let room = merchantLoad(s), money = s.treasury * 0.5;
     for (const [g, want] of Object.entries(wants)) {
       const per = g === "grain" ? GRAIN_LOAD : 1;
-      const q = Math.min(Math.trunc(want), Math.floor(room / per), Math.floor(money / merchantPrice(g)));
-      if (q > 0) { o.buy[g] = q; room -= q * per; money -= q * merchantPrice(g); }
+      let q = Math.min(Math.trunc(want), Math.floor(room / per));
+      const cost = (n) => (g === "grain" ? merchantGrainCost(n) : n * merchantPrice(g));
+      while (q > 0 && cost(q) > money) q--;
+      if (q > 0) { o.buy[g] = q; room -= q * per; money -= cost(q); }
     }
     return Object.keys(o.buy).length ? o : null;
   }
@@ -2550,7 +2555,7 @@
   let ui = null;
   window.Engine = {
     setUI: (u) => { ui = u; }, MAX_ORDERS, FREE_ORDERS, CORE, GOODS, GOOD, NUMBERS, RULES, DECREES, DECREE, BLD, BLD_IDS, BUILDING_LIST, ADVISORS, WINDS, TOWNS, TOWN,
-    COUNCIL_ORDER, DECK_LABEL, TOWN_PLOTS, FIELD_PLOTS, FIELD_PLOTS_MAX, MERCHANT_LOAD, merchantLoad, MERCHANT_GOODS, merchantPrice, fieldPlots, MOOD_MAX, CURRENT_TEXT, TRIBUTE, tributeOf, SHIP_LOAD, GRAIN_LOAD, VOYAGE_TARGET,
+    COUNCIL_ORDER, DECK_LABEL, TOWN_PLOTS, FIELD_PLOTS, FIELD_PLOTS_MAX, MERCHANT_LOAD, merchantLoad, MERCHANT_GOODS, merchantPrice, grainMonthPrice, merchantGrainCost, fieldPlots, MOOD_MAX, CURRENT_TEXT, TRIBUTE, tributeOf, SHIP_LOAD, GRAIN_LOAD, VOYAGE_TARGET,
     newGame, seasonOf, rollWeather, revealCards, council, plans, situation, validate, totals, describe, order, costOf, priceAt, loads,
     sailing, abilityState, updateMoods, applyDecrees, resolve, clampAndCheck, wordParse, fmt, intc, pct, housing, berths, shipsAtSea,
     plotsUsed, effectsText, num, parseList, nameOf, unitOf, buildingState, listText, playCards, proposals, canDo, giveOrder, cardTone,
