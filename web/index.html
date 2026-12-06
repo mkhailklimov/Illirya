@@ -2228,7 +2228,7 @@ Reply with only JSON: {"reply": "your words", "orders": []}`;
     if (E.seasonOf(s.turn)[0].sailing === "no") { toast("No merchant ships call in winter (mare clausum)."); return; }
     const rows = E.MERCHANT_GOODS.map((g) => `<tr><td>${esc(E.nameOf(g))}${g === "grain" ? " (months)" : ""}</td><td>${E.intc(E.merchantPrice(g))}</td><td>${g === "grain" ? s.grain.toFixed(1) : Math.trunc(s[g] || 0)}</td><td><input type="number" min="0" max="${E.MERCHANT_LOAD}" value="0" data-buy="${g}" aria-label="Buy ${esc(E.nameOf(g))}"></td></tr>`).join("");
     openVeil(`<div class="dialog wide" role="dialog" aria-label="Buy from passing merchants"><h2>Buy from passing merchants</h2>
-      <p class="sum" style="margin:0">Greek and Italian ships call at the quay. They sell at half again the base price, but no ship of ours has to sail and nothing is lost at sea: the goods are in the stores at once. Up to ${E.MERCHANT_LOAD} loads a season (a month of grain is ${E.GRAIN_LOAD}). No luxuries.</p>
+      <p class="sum" style="margin:0">Greek and Italian ships call at the quay. They sell at half again the base price, but no ship of ours has to sail and nothing is lost at sea: the goods are in the stores at once. Up to ${E.merchantLoad(s)} loads a season (a month of grain is ${E.GRAIN_LOAD}): ${E.MERCHANT_LOAD}, more with a market and as the town grows. No luxuries.</p>
       <div style="overflow-x:auto"><table class="trade"><thead><tr><th>Buy</th><th>Price</th><th>Have</th><th>Amount</th></tr></thead><tbody>${rows}</tbody></table></div>
       <div><div class="meter" id="meter"><i style="width:0"></i></div><p class="sum" id="ctot" style="margin:6px 0 0"></p></div>
       <div class="row"><button class="btn" type="button" id="cadd">Add to orders</button><button class="btn quiet" type="button" data-close>Cancel</button></div></div>`);
@@ -2239,9 +2239,9 @@ Reply with only JSON: {"reply": "your words", "orders": []}`;
     };
     const update = () => {
       const o = read(), l = E.loads(o);
-      $("meter").classList.toggle("over", l > E.MERCHANT_LOAD);
-      $("meter").firstElementChild.style.width = Math.min(100, (l / E.MERCHANT_LOAD) * 100) + "%";
-      $("ctot").textContent = `${l} of ${E.MERCHANT_LOAD} loads. Costs ${E.intc(E.costOf(s, o)[0])} denarii.`;
+      $("meter").classList.toggle("over", l > E.merchantLoad(s));
+      $("meter").firstElementChild.style.width = Math.min(100, (l / E.merchantLoad(s)) * 100) + "%";
+      $("ctot").textContent = `${l} of ${E.merchantLoad(s)} loads. Costs ${E.intc(E.costOf(s, o)[0])} denarii.`;
     };
     $("veil").querySelectorAll("input").forEach((i) => (i.oninput = update));
     update();

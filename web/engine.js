@@ -25,6 +25,9 @@
   const COUNCIL_ORDER = ["treasurer", "economist", "general", "fleet", "priest"];
   const FESTIVAL_WINE_KEEP = 4;
   const MERCHANT_LOAD = 20, MERCHANT_MARKUP = 1.5;   // passing merchants: up to 20 loads at half again the base price
+  const MERCHANT_MARKET = 10, MERCHANT_PER_PEOPLE = [10, 2000, 4000];   // v56: +10 loads with a market, +10 for every 2,000 people above 4,000
+  const merchantLoad = (s) => MERCHANT_LOAD + (built(s, "market") ? MERCHANT_MARKET : 0)
+    + MERCHANT_PER_PEOPLE[0] * Math.max(0, Math.floor((s.people - MERCHANT_PER_PEOPLE[2]) / MERCHANT_PER_PEOPLE[1]));
   const FIELD_PLOTS_MAX = +CITY.field_plots_max || 16, CLEAR_SEASONS = 2;     // clearing new fields (the tribes' land comes on top)
   // Rules v4
   const GROWTH_BASE = 0.015, GROWTH_HAPPY = 0.005;   // people per season in peace; +0.5% when loyalty is 60 or more
@@ -500,7 +503,7 @@
         const bad = Object.keys(o.buy || {}).filter((g) => !MERCHANT_GOODS.includes(g));
         if (bad.length) { problems.push(`The merchants do not carry ${bad.map((g) => nameOf(g).toLowerCase()).join(", ")}.`); return; }
         if (!loads(o)) { problems.push("The merchants ask: what will you buy?"); return; }
-        if (loads(o) > MERCHANT_LOAD) { problems.push(`The merchants can spare ${MERCHANT_LOAD} loads a season (a month of grain is ${GRAIN_LOAD}); this is ${loads(o)}.`); return; }
+        if (loads(o) > merchantLoad(s)) { problems.push(`The merchants can spare ${merchantLoad(s)} loads a season (a month of grain is ${GRAIN_LOAD}); this is ${loads(o)}.`); return; }
       }
       if (o.id === "treat_tribe" || o.id === "march_tribe") {
         const t = TRIBE[o.tribe];
@@ -619,7 +622,7 @@
   function merchantOrder(s, wants) {
     if (seasonOf(s.turn)[0].sailing === "no") return null;
     const o = order("merchants", { buy: {} });
-    let room = MERCHANT_LOAD, money = s.treasury * 0.5;
+    let room = merchantLoad(s), money = s.treasury * 0.5;
     for (const [g, want] of Object.entries(wants)) {
       const per = g === "grain" ? GRAIN_LOAD : 1;
       const q = Math.min(Math.trunc(want), Math.floor(room / per), Math.floor(money / merchantPrice(g)));
@@ -2061,7 +2064,7 @@
   function grainAdvice(s) {
     const o = grainOutlook(s);
     if (s.grain < GRAIN_ADVICE || o.min < 1) {   // hunger ahead: buy while the ships still sail
-      const need = Math.max(s.grain < 3 ? 4 : 3, Math.min(6, Math.ceil(1.5 - o.min)));
+      const need = Math.max(s.grain < 3 ? 4 : 3, Math.min(8, Math.ceil(1.5 - o.min)));   // v56: up to 8 months (a big port's merchants can bring more)
       // v55: after the season's purchases, the lasting cure (a terrace, new fields), else a town of many thousands buys two months a season and starves
       const x = [merchantOrder(s, { grain: need }), grainConvoy(s, need), ...lasting(s), merchantOrder(s, { grain: 1 })].find((x) => x && !canDo(s, x));
       return x ? { o: x, urgent: true, look: o } : null;
@@ -2547,7 +2550,7 @@
   let ui = null;
   window.Engine = {
     setUI: (u) => { ui = u; }, MAX_ORDERS, FREE_ORDERS, CORE, GOODS, GOOD, NUMBERS, RULES, DECREES, DECREE, BLD, BLD_IDS, BUILDING_LIST, ADVISORS, WINDS, TOWNS, TOWN,
-    COUNCIL_ORDER, DECK_LABEL, TOWN_PLOTS, FIELD_PLOTS, FIELD_PLOTS_MAX, MERCHANT_LOAD, MERCHANT_GOODS, merchantPrice, fieldPlots, MOOD_MAX, CURRENT_TEXT, TRIBUTE, tributeOf, SHIP_LOAD, GRAIN_LOAD, VOYAGE_TARGET,
+    COUNCIL_ORDER, DECK_LABEL, TOWN_PLOTS, FIELD_PLOTS, FIELD_PLOTS_MAX, MERCHANT_LOAD, merchantLoad, MERCHANT_GOODS, merchantPrice, fieldPlots, MOOD_MAX, CURRENT_TEXT, TRIBUTE, tributeOf, SHIP_LOAD, GRAIN_LOAD, VOYAGE_TARGET,
     newGame, seasonOf, rollWeather, revealCards, council, plans, situation, validate, totals, describe, order, costOf, priceAt, loads,
     sailing, abilityState, updateMoods, applyDecrees, resolve, clampAndCheck, wordParse, fmt, intc, pct, housing, berths, shipsAtSea,
     plotsUsed, effectsText, num, parseList, nameOf, unitOf, buildingState, listText, playCards, proposals, canDo, giveOrder, cardTone,
