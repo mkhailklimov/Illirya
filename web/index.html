@@ -1032,7 +1032,7 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
     const treatProblem = E.canDo(s, E.order("treat_tribe", { tribe: id })), marchProblem = E.canDo(s, E.order("march_tribe", { tribe: id }));
     const just = E.hasJustCause(s, id), goodwill = st.goodwill || 0;
     openVeil(`<div class="dialog wide" role="dialog" aria-label="The ${esc(t.name)}"><p class="eyebrow" style="margin:0">${esc(t.land)}</p><h2 style="margin:0">The ${esc(t.name)}</h2>
-      <div class="chips"><span class="chip">${kIcon("people", 15)}${E.intc(t.people)}</span><span class="chip">${kIcon("grain", 15)}${t.plots} plots</span><span class="chip" title="Their villages">${esc(t.villages.join(", "))}</span>
+      <div class="chips"><span class="chip">${kIcon("people", 15)}${E.intc(t.people)}</span><span class="chip">${kIcon("grain", 15)}${t.plots} plots</span><span class="chip" title="Their villages; the ones marked ours were given up to us">${esc(t.villages.map((v) => (E.villagesGiven(s, id).includes(v) ? `${v} (ours)` : v)).join(", "))}</span>
         ${won ? `<span class="chip up">${st.state === "ally" ? "Joined Acruvium" : "Conquered"}</span>` : ""}${E.hostile(s, id) ? `<span class="chip down">Hostile</span>` : ""}${goodwill ? `<span class="chip up" title="Gifts make them likelier to join">Goodwill ${"★".repeat(goodwill)}</span>` : ""}</div>
       ${won ? (st.seized ? `<p style="margin:0;color:#ff9b9b">The villagers fled to the high valleys. They send no one to fight beside you.</p>` : "") : `<div class="ways">
         <button class="way" type="button" data-way="treat" ${can && !treatProblem ? "" : "disabled"}><h3>${orderIcon({ id: "treat_tribe" }, 28)} Gifts to the chiefs</h3>

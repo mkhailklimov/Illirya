@@ -212,7 +212,9 @@
   const clearedPlots = (s) => s.field_plots ?? FIELD_PLOTS;
   const tribeState = (s, id) => (s.tribes || {})[id] || { state: "free", tries: 0, hostile_until: 0 };
   const tribeWon = (s, id) => ["ally", "conquered"].includes(tribeState(s, id).state);
-  const tribalPlots = (s) => TRIBES.filter((t) => tribeWon(s, t.id)).reduce((a, t) => a + t.plots, 0);
+  const demandedOf = (s, t) => (tribeWon(s, t.id) ? 0 : Math.min(t.villages.length - 1, tribeState(s, t.id).demanded || 0));   // never the chief town   // v51: villages taken one at a time
+  const tribalPlots = (s) => TRIBES.reduce((a, t) => a + (tribeWon(s, t.id) ? t.plots : demandedOf(s, t)), 0);
+  const villagesHeld = (s) => TRIBES.reduce((a, t) => a + (tribeWon(s, t.id) ? t.villages.length : demandedOf(s, t)), 0);
   const hostile = (s, id) => tribeState(s, id).hostile_until > s.turn;
   const anyHostile = (s) => TRIBES.some((t) => hostile(s, t.id));
   const hasJustCause = (s, id) => !!tribeState(s, id).just;   // v17: they attacked us and we beat them off
@@ -229,7 +231,8 @@
   const SHIPS_MAX = 6, TRIREME_UPKEEP = 40, TRIREME_CUT = .15, TRIREMES_COUNT = 2;   // rules v11: one harbour, six berths, merchant galleys and triremes together
   const berths = (s) => Math.min(SHIPS_MAX, Math.trunc(stat(s, "ships_cap")));
   const berthsUsed = (s) => Math.trunc(s.ships) + (s.warships || 0) + (s.shipyard || []).length;
-  const housing = (s) => Math.trunc(stat(s, "housing")) + TRIBES.reduce((a, t) => a + (tribeState(s, t.id).gained || 0), 0);   // v17: the villages that joined us house their own people
+  const housing = (s) => Math.trunc(stat(s, "housing")) + TRIBES.reduce((a, t) => a + (tribeState(s, t.id).gained || 0), 0)
+    + villagesHeld(s) * VILLAGE_ROOM;   // v51: and room in their villages for our own settlers   // v17: the villages that joined us house their own people
   const turnsToTribute = (s) => [0, 1, 2, 3].find((i) => seasonOf(s.turn + i)[0].tribute_due === "yes");
   function buildingState(s, b) {
     const B = BLD[b.kind];
@@ -412,6 +415,32 @@
       return [Math.round(num(t.gifts_treasury) * k), Object.fromEntries(Object.entries(parseList(t.gifts)).map(([g, q]) => [g, Math.round(q * k)]))];
     }
     return [c, parseList(d.cost)];
+  }
+  /** v51: after a battle, the fallen can be replaced at once: legionaries (5 denarii each, 6 with javelins; a shield of timber and iron for every ten),
+   *  slingers and archers (5 denarii each, no kit). Always asked when anyone fell; if the chest or the stores run short, as many as can be armed. */
+  function refillKit(s, inf, sl, ar) {
+    const k = s.kit || {}, swords = 1 + (k.gladius ? 1 : 0) + (k.pila ? 1 : 0);
+    return { cost: inf * REPLACE_COST + (k.pila ? inf : 0) + (sl + ar) * REPLACE_COST, timber: Math.ceil(inf / 10), iron: Math.ceil(inf / 10) * swords };
+  }
+  async function refillAfter(s, inf, sl, ar, notes) {
+    if (inf + sl + ar < 5) return;
+    const spare = Math.max(0, Math.trunc(s.people - 500));
+    const fits = (a, b, c) => { const K = refillKit(s, a, b, c); return s.treasury >= K.cost && s.timber >= K.timber && s.iron >= K.iron && spare >= a + b + c; };
+    let a = inf, b = sl, c = ar;
+    while (a > 0 && !fits(a, 0, 0)) a--;                                  // shields first: as many legionaries as we can arm
+    while ((b > 0 || c > 0) && !fits(a, b, c)) { if (b >= c && b > 0) b--; else c--; }   // then the bows and slings, with what is left
+    const all = refillKit(s, inf, sl, ar), who = (a, b, c) => [a ? `${a} legionaries` : "", b ? `${b} slingers` : "", c ? `${c} archers` : ""].filter(Boolean).join(", ");
+    const short = [s.treasury < all.cost ? `denarii (${intc(all.cost)} needed, ${intc(s.treasury)} in the chest)` : "", s.timber < all.timber ? `timber (${all.timber} needed, ${Math.trunc(s.timber)} in store)` : "",
+      s.iron < all.iron ? `iron (${all.iron} needed, ${Math.trunc(s.iron)} in store)` : "", spare < inf + sl + ar ? "townsmen to spare" : ""].filter(Boolean);
+    if (a + b + c === 0) { notes.push(`The ranks stay thin: ${who(inf, sl, ar)} fell, and we are short of ${short.join(" and ")}. Order 'Refill the cohorts' when the stores allow.`); return; }
+    const K = refillKit(s, a, b, c), part = a + b + c < inf + sl + ar;
+    const pick = await ui.choose(`Replace the fallen?`, `${who(inf, sl, ar)} fell. Recruits from the town take their places${part ? `, but we are short of ${short.join(" and ")}: we can arm only ${who(a, b, c)}` : ""}.`,
+      [{ label: part ? `Fill what we can: ${a + b + c} men` : "Fill the ranks", sub: `${intc(K.cost)} denarii${K.timber ? `, ${K.timber} timber, ${K.iron} iron` : ""}; ${a + b + c} fewer townsmen; loyalty −1` },
+       { label: "Leave the ranks thin", sub: `the garrison stays at ${Math.trunc(s.army)}` }], "general");
+    if (pick !== 0) return;
+    const t = troopsOf(s);
+    s.treasury -= K.cost; s.timber -= K.timber; s.iron -= K.iron; s.people -= a + b + c; s.army += a; t.slingers += b; t.archers += c; s.loyalty -= 1;
+    notes.push(`${who(a, b, c)} from the town fill the gaps in the ranks${part ? `; ${who(inf - a, sl - b, ar - c)} still missing` : ""}.`);
   }
   /** Refilling the cohorts (rules v9): townsmen take the places of the fallen, up to the army's best strength; each needs a shield (timber), and a sword and javelins if the army carries them (iron). */
   const REFILL_MAX = 100;
@@ -728,6 +757,7 @@
   // v17: the tribes' land is a trap. March on a tribe that has done us no wrong and you win easily; a year later the hordes
   // of every valley come, more than you can stop, and take it all back. The right way is to wait: beat off their attack,
   // show mercy, and they may ask to join Acruvium. If they do not, you have just cause: a harder war, but the land stays yours.
+  const VILLAGE_ROOM = 250, TRIBE_EVERY = [3, 5];   // v51: each village won holds 250 of our own settlers; a tribe attacks once in 3 to 5 years
   const GOODWILL_MAX = 3, HORDE_AFTER = 4, EASY_MARCH = .55, JOIN_BASE = .35, JOIN_GIFT = .15, JOIN_AGAIN = .1;
   async function marchTribe(s, o, notes) {
     const t = TRIBE[o.tribe], just = hasJustCause(s, t.id), st = ((s.tribes = s.tribes || {})[t.id] = { ...tribeState(s, t.id) });
@@ -747,6 +777,23 @@
       s.horde = { turn: s.turn + HORDE_AFTER, tribe: t.id, grown: s.horde ? s.horde.grown + 1 : 0 };
       notes.push(`${t.land} is ours: ${t.plots} new field plots, ${intc(num(t.loot_treasury))} denarii and ${listText(loot)}. It was easy. The villagers have fled to the high valleys, and they are telling their story.`);
     }
+  }
+  /** v51: the village a beaten tribe can be made to give up, if any is left to ask for (they always keep their last). */
+  const CHIEF_TOWN = { docleatae: "Doclea", labeatae: "Scodra", pirustae: "Anderva" };   // never given up
+  /** The villages a tribe can be made to give up, in order (the chief town is not among them). */
+  const givable = (t) => t.villages.filter((v) => v !== (CHIEF_TOWN[t.id] || t.villages[0]));
+  /** The villages already given up to us. */
+  const villagesGiven = (s, id) => { const t = TRIBE[id]; return t && !tribeWon(s, id) ? givable(t).slice(0, tribeState(s, id).demanded || 0) : []; };
+  function demandable(s, enemy) {
+    const t = enemy.kind === "tribes" && TRIBE[enemy.tribe]; if (!t || tribeWon(s, t.id)) return null;
+    return givable(t)[tribeState(s, t.id).demanded || 0] || null;
+  }
+  function demandVillage(s, enemy, notes) {
+    const t = TRIBE[enemy.tribe], v = demandable(s, enemy), st = ((s.tribes = s.tribes || {})[t.id] = { ...tribeState(s, t.id) });
+    st.demanded = (st.demanded || 0) + 1; st.just = true; st.defeats = (st.defeats || 0) + 1; st.hostile_until = s.turn + 8;
+    s.favour += 1;
+    notes.push(`The chiefs of the ${t.name} buy their freedom with ${v}: a field plot for us and room for ${VILLAGE_ROOM} of our people. They go home hostile, but they gave it by treaty: no valley will rise for it.`);
+    news(s, "land", `${v} is ours, given up by the ${t.name} for their chiefs.`);
   }
   /** v17: mercy after a tribe's attack: they may ask to join. Either way we now have just cause against them. */
   async function tribeAfterJudgement(s, enemy, pardoned, notes) {
@@ -826,12 +873,15 @@
     const [season, year] = seasonOf(s.turn);
     if (season.season !== "Spring" || s.conflict_year === year) return;
     s.conflict_year = year;
-    s.conflict = { turn: s.turn + rint(0, 2), ...rollConflict(s) };
+    s.conflict = { turn: s.turn + rint(0, 2), ...rollConflict(s, year) };
   }
   /** Who comes this year, and whether they storm the town or raid the fields. */
-  function rollConflict(s) {
+  function rollConflict(s, year) {
     const w = { pirates: Math.max(1, 3 + (s.ships >= 3 ? 1 : 0) + (s.treasury > 8000 ? 2 : 0) - (s.warships || 0) + (reputation(s).id === "weak" ? 2 : 0)), brigands: 2 + (s.loyalty < 45 ? 3 : 0) + (s.army < ORDER_ARMY ? 2 : 0) + (reputation(s).id === "weak" ? 3 : 0), tribes: !freeTribes(s).length ? 0 : 1 + (seasonOf(s.turn)[1] >= 33 ? 2 : 0) + (anyHostile(s) ? 5 : 0) };
-    const kind = choices(Object.keys(w), Object.values(w));
+    const since = (year || seasonOf(s.turn)[1]) - (s.tribe_year ?? 30);   // v51: years since the tribes last came (the game opens in AD 30)
+    if (since < TRIBE_EVERY[0]) w.tribes = 0;
+    const kind = since >= TRIBE_EVERY[1] && freeTribes(s).length ? "tribes" : choices(Object.keys(w), Object.values(w));
+    if (kind === "tribes") s.tribe_year = year || seasonOf(s.turn)[1];
     const at = kind === "pirates" ? (rint(1, 2) === 1 ? "walls" : "fields") : kind === "tribes" ? (rint(1, 5) <= 2 ? "walls" : "fields") : "fields";
     return { kind, at };
   }
@@ -1131,14 +1181,7 @@
       const wounded = Math.round(dead * 1.5), cost = wounded * HEAL_COST;
       if (s.treasury >= cost) { s.treasury -= cost; notes.push(`${wounded} wounded are cared for by the surgeons: ${intc(cost)} denarii.`); }
       else { const paid = Math.max(0, Math.floor(s.treasury / HEAL_COST)), lostW = Math.round((wounded - paid) / 3); s.treasury -= paid * HEAL_COST; s.army = Math.max(0, s.army - lostW); notes.push(`The chest cannot pay the surgeons for all ${wounded} wounded: ${lostW} more die.`); }
-      if (deadInf >= 10) {
-        const n = deadInf, cost2 = n * REPLACE_COST + (s.kit && s.kit.pila ? n : 0), iron = Math.ceil(n / 10), cloth = Math.ceil(n / 10);
-        const can = s.treasury >= cost2 && s.iron >= iron && s.cloth >= cloth && s.people > n + 500;
-        if (can && await ui.choose(`Replace the ${n} fallen?`, `Recruits from the town: ${intc(cost2)} denarii, ${iron} iron and ${cloth} cloth for their kit; ${n} fewer townsmen.`, [{ label: "Fill the ranks", sub: `${intc(cost2)} denarii, ${iron} iron, ${cloth} cloth` }, { label: "Leave the ranks thin", sub: `the garrison stays at ${Math.trunc(s.army)}` }], "general") === 0) {
-          s.treasury -= cost2; s.iron -= iron; s.cloth -= cloth; s.people -= n; s.army += n; s.loyalty -= 1;
-          notes.push(`${n} recruits fill the gaps in the ranks.`);
-        }
-      }
+      await refillAfter(s, deadInf, deadSling, deadArch, notes);
     }
     if (helpers.length) notes.push(`${helpers.join(" and ").replace(/^./, (m) => m.toUpperCase())} go home.`);
     // v49: the reckoning, shown before the judgement: our dead by kind, the wounded, their dead, fled and run down
@@ -1210,7 +1253,9 @@
     const J = (s.justice = s.justice || { pardoned: 0, executed: 0 }), rep0 = reputation(s), who = CAPTIVES[enemy.kind] || "the prisoners";
     const pick = await ui.choose(`Judgement on ${who}`,
       `They stand in chains in the forum. So far you have pardoned ${J.pardoned} and executed ${J.executed}: ${rep0.text}. A wise ruler pardons about one in three or four; never pardoning makes a tyrant, pardoning too often makes a weak one: then pirates and brigands come more often, and Rome thinks less of you every season.`,
-      [{ label: "Execute them", sub: "Rome approves (favour +1); the town is frightened (loyalty −2)" }, { label: "Pardon them", sub: TURNCOAT_KINDS.includes(enemy.kind) ? "loyalty +3; they swear never to return, and some may ask to serve you" : enemy.kind === "tribes" ? "loyalty +3; their tribe may ask to join Acruvium" : "loyalty +3; they swear never to return" }], "general");
+      [{ label: "Execute them", sub: "Rome approves (favour +1); the town is frightened (loyalty −2)" }, { label: "Pardon them", sub: TURNCOAT_KINDS.includes(enemy.kind) ? "loyalty +3; they swear never to return, and some may ask to serve you" : enemy.kind === "tribes" ? "loyalty +3; their tribe may ask to join Acruvium" : "loyalty +3; they swear never to return" }]
+        .concat(demandable(s, enemy) ? [{ label: `Free them for a village: demand ${demandable(s, enemy)}`, sub: `+1 field plot and room for ${VILLAGE_ROOM} of our people; Rome approves (favour +1). The tribe stays hostile, but it is lawful: no hordes` }] : []), "general");
+    if (pick === 2 && demandable(s, enemy)) { demandVillage(s, enemy, notes); return; }
     const streak = (J.recent || []).slice(-2).filter((x) => x === "x").length;   // how many of the last two were executed
     J.recent = (J.recent || []).concat([pick === 1 ? "p" : "x"]).slice(-6);
     if (pick === 1) { J.pardoned++; s.loyalty += 3; notes.push(`You pardon ${who}: they kneel and swear by their gods. ${reputation(s).text.replace(/^./, (m) => m.toUpperCase())}.`); }
@@ -1407,7 +1452,7 @@
     const [, year] = seasonOf(s.turn), idx = (s.turn - 1) % SEASONS.length;
     if (s.conflict_year !== year) return null;   // not planned yet (only before the first Spring)
     s.conflict_year = year + 1;
-    s.conflict = { turn: s.turn + (SEASONS.length - idx) + rint(0, 2), ...rollConflict(s) };
+    s.conflict = { turn: s.turn + (SEASONS.length - idx) + rint(0, 2), ...rollConflict(s, year + 1) };
     return s.conflict;
   }
   /** Next season's harvest as the gods see it: the wind is fixed now (like the sages' forecast), and the yield follows. */
@@ -1878,7 +1923,8 @@
     const hungry = s.grain < 3;
     const food = [hungry ? merchantOrder(s, { grain: 2 }) : null, s.grain < 4.5 ? grainConvoy(s, 3) : null];
     const nextTribe = TRIBES.find((t) => !tribeWon(s, t.id));
-    const crowded = fieldsFull(s) && clearedPlots(s) + (s.clearing || []).length >= FIELD_PLOTS_MAX && nextTribe;
+    const townFull = plotsUsed(s, "town") >= TOWN_PLOTS && s.people > housing(s) * 0.95;   // v51: no plot left for houses
+    const crowded = ((fieldsFull(s) && clearedPlots(s) + (s.clearing || []).length >= FIELD_PLOTS_MAX) || townFull) && nextTribe;
     const houses = s.people > housing(s) * 0.9 ? b("houses") : null;   // more room, more taxpayers
     if (who === "economist") return tone === "bad"
       ? food.concat([b("fishery"), b("wheat"), b("saltpans")])
@@ -1919,6 +1965,7 @@
     };
     if (o.id === "march_tribe" && TRIBE[o.tribe]) return s.grain < 4.5
       ? `The granary is nearly empty, and the ${TRIBE[o.tribe].name} sit on good valleys for wheat and olives. Give me the word and they are ours by autumn.`
+      : plotsUsed(s, "town") >= TOWN_PLOTS && s.people > housing(s) * 0.95 ? `The town is full to the walls, Governor: not a plot left for houses. The villages of the ${TRIBE[o.tribe].name} would hold our people. Let me take them.`
       : `We have no more room for fields. The ${TRIBE[o.tribe].name} have land enough for all of us. Let me take it.`;
     return lines[who][tone];
   }
@@ -2450,6 +2497,6 @@
     TRIBES, TRIBE, tribeState, tribeWon, hostile, clearedPlots, tribalPlots, emperorOf, gambleOf, suggestions, score, END_TURN, GOV_AGE0, govAge, keepName, judgement, hasJustCause, GOODWILL_MAX, marchTribe, hordeComes, BASE_ADVISORS, SKILLS, shortName, syncCouncil, ageCouncil,
     stateText, rulesText, sanitizeOrder, MARCH_MIN_ARMY, tribeOdds, HOSTILE_SEASONS, checkFor, chanceOf, DIE_OF,
     CITY, conflictPhase, migrate, fleetNames, reputation, refillOf, INVENTIONS, inventionsOf, DENSITY, densityOf, REBELLION_BELOW, loyaltyParts, canShut, SHUT, AT_NAME, foresee, harvestForecast, berthsUsed, SHIPS_MAX, TRIREME_UPKEEP, glory, GLORY_NEED, soldiersOf, tribesWon, battleOdds, defaultPlan, makeEnemy, unitsOf, LANES, UNIT, BATTLE_DC, forces, troopsOf, XP_MAX, CUT,
-    tributeInfo, muster, setup, choicePair, FIELD, laneAt, domainOf, MELEE_ROUNDS, MACHINES_MAX, GROUND_TEXT, missileOf,
+    tributeInfo, muster, setup, choicePair, villagesGiven, FIELD, laneAt, domainOf, MELEE_ROUNDS, MACHINES_MAX, GROUND_TEXT, missileOf,
   };
 })();
