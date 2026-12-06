@@ -54,6 +54,7 @@ E.setUI(ui);
         else if (style === "army") free = sug.filter((p) => p.who === "general").slice(0, 1);
         else if (style === "careful") free = sug.slice(0, 1);
         else free = Math.random() < .7 && sug.length ? [sug[Math.floor(Math.random() * sug.length)]] : [];
+        if (process.env.OLD_FREE !== "1") free = [];   // v45: the page gives no order after the cards (OLD_FREE=1 plays the old way)
         const [ok] = E.validate(s, free.map((p) => ({ ...p.order })));
         await E.applyDecrees(s, ok, notes);
         await E.resolve(s, notes);
