@@ -2040,11 +2040,26 @@
     return first ? [[0, "moderate"], [1, "risky"]] : [[1, "moderate"], [0, "risky"]];
   }
   /** v47: the grain order the economist puts first when grain is low: bought grain if it can come, else wheat or a fishery. */
+  /** v53: the granary ahead: season by season to the next Summer's harvest (normal weather), the lowest it falls, and what a year grows against what it eats. */
+  function grainOutlook(s) {
+    const eaters = s.people + s.army + soldiersBesides(s), per = (sea) => num(sea.harvest_grain) * built(s, "wheat") / BASE_WHEAT * GRAIN_BASE_EATERS / eaters * (1 + invSum(s, "harvest")) + stat(s, "grain");
+    let g = s.grain, min = g, i = 0;
+    for (; i < 4; i++) { const [sea] = seasonOf(s.turn + i); g += per(sea) - GRAIN_EATEN; min = Math.min(min, g); if (sea.tribute_due === "yes" && i > 0) break; }   // up to and with next Summer
+    const year = SEASONS.reduce((a, sea) => a + per(sea), 0);
+    return { min: Math.round(min * 10) / 10, year: Math.round(year * 10) / 10, need: GRAIN_EATEN * SEASONS.length };
+  }
   function grainAdvice(s) {
-    if (s.grain >= GRAIN_ADVICE) return null;
-    const need = s.grain < 3 ? 4 : 3;
-    return [merchantOrder(s, { grain: need }), grainConvoy(s, need), merchantOrder(s, { grain: 1 }), b("wheat"), b("fishery")]
-      .find((x) => x && !canDo(s, x)) || null;
+    const o = grainOutlook(s);
+    if (s.grain < GRAIN_ADVICE || o.min < 1) {   // hunger ahead: buy while the ships still sail
+      const need = Math.max(s.grain < 3 ? 4 : 3, Math.min(6, Math.ceil(1.5 - o.min)));
+      const x = [merchantOrder(s, { grain: need }), grainConvoy(s, need), merchantOrder(s, { grain: 1 }), b("wheat"), b("fishery")].find((x) => x && !canDo(s, x));
+      return x ? { o: x, urgent: true, look: o } : null;
+    }
+    if (o.year < o.need - .5) {   // the town grows less than it eats: another terrace (or, with no field left, the sea)
+      const x = [b("wheat"), fieldsFull(s) && fieldPlots(s) < FIELD_PLOTS_MAX ? order("clear_land") : null, b("fishery")].find((x) => x && !canDo(s, x));
+      return x ? { o: x, urgent: false, look: o } : null;
+    }
+    return null;
   }
   /** v52: tribute advice: when the chest will not cover Rome's due within two seasons, Felix's careful answer on every card is money. */
   function tributeAdvice(s) {
@@ -2065,14 +2080,16 @@
       land: [b("wheat"), b("houses"), order("hear_petitions"), order("recruit"), order("train_slingers"), b("woodcutters"), order("hang_brigands")],
       omen: [order("visit_temple"), order("honour_tiberius"), order("listen_sages"), order("honour_rome"), order("hold_festival"), b("temple")] }[c.deck] || [];
     const inDeck = (x) => domainOf(x) === c.deck || (c.deck === "omen" && x.id === "lower_taxes");
-    const grainFix = grainAdvice(s);   // v47: hunger first, whatever the card is about
+    const gf = grainAdvice(s), payFix = !(gf && gf.urgent) && tributeAdvice(s);   // v47: hunger first, then Rome's tribute (v52), then fields for the years ahead (v53)
+    const grainFix = gf && (gf.urgent || !payFix) ? gf.o : null;
     if (grainFix) out.push({ who: "economist", risk: "moderate", order: grainFix, grain: true,
-      say: `Only ${s.grain.toFixed(1)} months of grain, Governor. Whatever this card brings, the people must eat first.` });
-    const payFix = !grainFix && tributeAdvice(s);   // v52: then Rome's tribute
+      say: gf.urgent ? (s.grain < GRAIN_ADVICE ? `Only ${s.grain.toFixed(1)} months of grain, Governor. Whatever this card brings, the people must eat first.`
+          : `We have ${s.grain.toFixed(1)} months of grain, but before next Summer's harvest it runs out${seasonOf(s.turn)[0].sailing === "yes" ? ", and in Winter no ship comes" : ""}. Whatever this card brings, let us lay in grain now.`)
+        : `Our fields grow ${gf.look.year.toFixed(0)} months of bread a year and the town eats ${gf.look.need}. Whatever this card brings, let us ${lower(describe(s, grainFix))}: every year short is a winter of hunger.` });
     if (payFix) out.push({ who: "treasurer", risk: "moderate", order: payFix.o, tribute: true,
       say: `Rome wants ${intc(payFix.due)} denarii ${payFix.ttt === 0 ? "this season" : `in ${payFix.ttt} season${payFix.ttt > 1 ? "s" : ""}`}, and we shall be ${intc(payFix.gap)} short. Whatever this card brings, let us ${lower(describe(s, payFix.o))} first.` });
     for (const [who, risk] of [[mod, "moderate"], [risky, "risky"]]) {
-      if (risk === "moderate" && (grainFix || payFix)) continue;
+      if (risk === "moderate" && (grainFix || (payFix && !grainFix))) continue;
       const fit = (ca && ca[who] ? ca[who](s) : []).find((x) => x && !canDo(s, x) && !out.some((p) => sameOrder(p.order, x)));   // first what answers the card
       const o = fit || wishes(s, who, tone).concat(fallback).find((x) => x && inDeck(x) && !canDo(s, x) && !out.some((p) => sameOrder(p.order, x)));
       const said = fit && ca.say && ca.say[adviceKey(fit)];
