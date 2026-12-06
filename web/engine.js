@@ -1937,6 +1937,36 @@
   };
   const adviceKey = (o) => (o.id === "build" ? (CARD_ADVICE_BUILD_KEY[o.building] || o.building) : o.id);
   const CARD_ADVICE_BUILD_KEY = { temple: "build" };
+  /** v48: which two answers a question card offers, as [[index, "moderate"], [index, "risky"]].
+   *  Every question card is set by hand: careful = the wise answer, risky = the gamble or the refusal. Cards with three answers keep two. */
+  const CHOICE_PAIR = {
+    "e002-pirates": [2, 0], "e003-fleet-liburna": [0, 1], "e004-general-pay": [0, 1], "e005-economist-salt": [1, 0], "e006-treasurer-skimming": [0, 1],
+    "e007-priest-omens": [0, 1], "e008-hill-raid": [2, 0], "e011-unrest": [1, 0], "e013-treasure": [2, 0], "e015-olive-merchants": [0, 1],
+    "e016-rome-troops": [0, 1], "e018-screw-press": [0, 1], "e020-lightning": [0, 1], "e021-storm": [1, 0], "e022-comet": [2, 1],
+    "e023-prophetess": [1, 2], "e025-governors-dream": [0, 1], "e026-birds-harbour": [0, 1], "e027-wheeled-plough": [0, 1], "e028-upright-loom": [0, 1],
+    "e029-brick-kiln": [0, 1], "e030-plague": [0, 1], "e031-marsh-fever": [1, 0], "e032-pilot-charts": [0, 1], "e033-new-rig": [0, 1],
+    "e034-wine-in-aquileia": [0, 1], "e035-cataract": [1, 0], "e036-lean-year": [0, 1], "e037-rich-year": [0, 1], "e038-oil-in-aquileia": [0, 1],
+    "e039-plague-foretold": [0, 1], "h01-sejanus": [0, 2], "h02-credit-crisis": [1, 0], "h03-tiberius-dies": [0, 1], "h04-caligula-money": [0, 1],
+    "h05-caligula-god": [0, 1], "h06-claudius": [0, 1], "h07-scribonianus": [0, 1], "h08-claudius-dies": [0, 1], "h09-great-fire": [0, 1],
+    "h10-nero-dies": [0, 1], "h11-danube-legions": [0, 1], "h12-vespasian-dies": [0, 1], "h13-vesuvius": [1, 0], "h14-titus-dies": [0, 1],
+    "h15-dacian-war": [1, 0],
+  };
+  const tone0 = (c) => cardTone(c);
+  /** How safe an answer looks: a roll is a gamble; otherwise the better chance, then the kinder effects. */
+  function answerWorth(s, c, k) {
+    const o = c.choice.options[k], e = concrete(o.effects || {});
+    const W = { loyalty: 1, favour: 1, treasury: 0.01, grain: 2, people: 0.05, army: 0.04 };
+    const kind = Object.entries(e).reduce((a, [n, v]) => a + (typeof v === "number" ? v * (W[n] ?? 0.2) : 0), 0);
+    return [o.roll ? 0 : 1, checkFor(s, c, { kind: "option", i: k }).chance, kind];
+  }
+  function choicePair(s, c) {
+    const n = c.choice.options.length;
+    if (CHOICE_PAIR[c.id] && CHOICE_PAIR[c.id].every((k) => k < n)) { const [a, b] = CHOICE_PAIR[c.id]; return [[a, "moderate"], [b, "risky"]]; }
+    if (n < 2) return [[0, "moderate"]];
+    const w = [0, 1].map((k) => answerWorth(s, c, k));
+    const first = w[0][0] !== w[1][0] ? w[0][0] > w[1][0] : w[0][1] !== w[1][1] ? w[0][1] > w[1][1] : w[0][2] >= w[1][2];
+    return first ? [[0, "moderate"], [1, "risky"]] : [[1, "moderate"], [0, "risky"]];
+  }
   /** v47: the grain order the economist puts first when grain is low: bought grain if it can come, else wheat or a fishery. */
   function grainAdvice(s) {
     if (s.grain >= GRAIN_ADVICE) return null;
@@ -2139,8 +2169,11 @@
       if (c.plague) s.plague_due = s.turn + rint(1, 3);                                  // ...or a plague on its way
       let pick;
       if (c.choice) {
-        const opts = c.choice.options.map((o, k) => ({ label: o.label, sub: o.roll ? "" : effectsText(o.effects), eff: o.roll ? {} : o.effects, gain: o.invention && INVENTIONS[o.invention] ? INVENTIONS[o.invention].text : o.tip ? `${nameOf(o.tip.good)} ${pct(num(o.tip.bonus, .3))} in ${TOWN[o.tip.town].name} for a year` : o.plots ? `+${num(o.plots)} field plot` : "", check: checkFor(s, c, { kind: "option", i: k }) }));
-        pick = { kind: "option", i: await ui.cardChoice(c, opts) };
+        const pair = choicePair(s, c);   // v48: two of the card's answers, careful and risky; the scribe is the third choice
+        const opts = pair.map(([k, risk]) => { const o = c.choice.options[k]; return { risk, label: o.label, sub: o.roll ? "" : effectsText(o.effects), eff: o.roll ? {} : o.effects, gain: o.invention && INVENTIONS[o.invention] ? INVENTIONS[o.invention].text : o.tip ? `${nameOf(o.tip.good)} ${pct(num(o.tip.bonus, .3))} in ${TOWN[o.tip.town].name} for a year` : o.plots ? `+${num(o.plots)} field plot` : "", check: checkFor(s, c, { kind: "option", i: k }) }; });
+        const got = await ui.cardChoice(c, opts, tone0(c));
+        if (got && typeof got === "object" && got.kind === "order") { pick = { kind: "order", order: got.order }; s.season_pending.push(got.order); }
+        else pick = { kind: "option", i: pair[Math.max(0, Math.min(pair.length - 1, +got || 0))][0] };
       } else {
         const eff = heal(s, concrete(c.effects));
         if (c.id === "e001-drought" && built(s, "aqueduct")) { if (eff.grain < 0) eff.grain /= 2; delete eff.loyalty; notes.push("The aqueduct keeps the fountains running: half the loss, and no anger."); }   // v18
@@ -2392,6 +2425,6 @@
     TRIBES, TRIBE, tribeState, tribeWon, hostile, clearedPlots, tribalPlots, emperorOf, gambleOf, suggestions, score, END_TURN, GOV_AGE0, govAge, keepName, judgement, hasJustCause, GOODWILL_MAX, marchTribe, hordeComes, BASE_ADVISORS, SKILLS, shortName, syncCouncil, ageCouncil,
     stateText, rulesText, sanitizeOrder, MARCH_MIN_ARMY, tribeOdds, HOSTILE_SEASONS, checkFor, chanceOf, DIE_OF,
     CITY, conflictPhase, migrate, fleetNames, reputation, refillOf, INVENTIONS, inventionsOf, DENSITY, densityOf, REBELLION_BELOW, loyaltyParts, canShut, SHUT, AT_NAME, foresee, harvestForecast, berthsUsed, SHIPS_MAX, TRIREME_UPKEEP, glory, GLORY_NEED, soldiersOf, tribesWon, battleOdds, defaultPlan, makeEnemy, unitsOf, LANES, UNIT, BATTLE_DC, forces, troopsOf, XP_MAX, CUT,
-    tributeInfo, muster, setup, FIELD, laneAt, domainOf, MELEE_ROUNDS, MACHINES_MAX, GROUND_TEXT, missileOf,
+    tributeInfo, muster, setup, choicePair, FIELD, laneAt, domainOf, MELEE_ROUNDS, MACHINES_MAX, GROUND_TEXT, missileOf,
   };
 })();

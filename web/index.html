@@ -211,6 +211,8 @@ details.more { margin-top: 10px; color: var(--mute); font-size: 14.5px; } detail
 .advice.three { align-items: start; }
 .advice.three .prop { align-content: start; }
 .scribe-tile { cursor: default; }
+.prop.opt .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.prop.opt .chip.up { white-space: normal; max-width: 100%; height: auto; line-height: 1.3; }
 .scribe-tile .bubble { text-align: left; }
 .scribe-tile:hover { border-color: var(--line); background: rgba(44, 8, 25, .7); }
 .scribe-tile textarea, .scribe-tile .row, .scribe-tile #ownans { grid-column: 1 / -1; }
@@ -1759,6 +1761,27 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
   }
 
   const QUILL = `<svg viewBox="0 0 48 48" width="56" height="56"><circle cx="24" cy="24" r="23" fill="rgba(15,20,48,.8)" stroke="currentColor" stroke-opacity=".5"/><path d="M33 9c-9 3-15 11-17 22l-2 7 2 1 3-6c8-2 14-8 16-17-3 2-6 3-9 3 3-2 6-5 7-10z" fill="currentColor"/><path d="M12 39h14" stroke="currentColor" stroke-width="1.5"/></svg>`;
+  /** v48: the scribe's tile, the same on every card: your own order in your own words. */
+  const scribeTile = (tone) => `<div class="prop scribe-tile"><span class="quill" aria-hidden="true">${QUILL}</span><span class="who">Your scribe <span class="mode${sampleReady ? " ai" : ""}" id="scribemode">${sampleReady ? "AI scribe" : "word scribe"}</span></span>
+            <p class="hint">Your own order, in your own words.</p>
+            <textarea id="ownwords" aria-label="Tell your scribe what to do" placeholder="${tone === "bad" ? "Buy 2 months of grain from the merchants" : "Plant olives"}"></textarea>
+  <div class="row"><button class="btn small" type="button" id="owngo">Ask the scribe</button></div>
+            <div id="ownans"></div></div>`;
+  function wireScribe(c, res, costText) {
+    $("owngo").onclick = async () => {
+          const text = $("ownwords").value.trim(); if (!text) return;
+          const say = (m, wait) => ($("ownans").innerHTML = `<div class="bubble${wait ? " wait" : ""}">${esc(m)}</div>`);
+          say("The scribe is writing…", true); $("owngo").disabled = true;
+          const r = await askScribe(text, `The card in front of the governor: "${c.title}" (${E.DECK_LABEL[c.deck]}). ${String(c.scribe_hint || "").replace(/\s+/g, " ")}`);
+          $("owngo").disabled = false;
+          if (!r.orders.length) { say(r.reply); return; }
+          const o = r.orders[0], problem = E.canDo(s, o);
+          if (problem) { say(`${r.reply}\n\nBut it cannot be done: ${problem}`); return; }
+          const ch = E.checkFor(s, c, { kind: "order", order: o });
+          $("ownans").innerHTML = `<div class="bubble">${esc(r.reply)}</div><button class="prop" type="button" id="owncommit" style="margin-top:8px"><span class="who" style="grid-column:1/-1">Give this order</span><span class="what" style="grid-column:1/-1">${orderIcon(o, 30)}<span>${esc(E.describe(s, o))} <small>· ${esc(costText(o))}</small></span></span>${checkHTML(ch)}</button>`;
+          $("owncommit").onclick = () => res({ kind: "order", order: o });
+        };
+  }
   // ---------- what the engine asks of the page ----------
   let seasonCards = [];
   const ui = {
@@ -1800,29 +1823,13 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
           return `<button class="prop" type="button" data-i="${k}" title="“${esc(p.say)}”">${coin(p.who)}<span class="who">${esc(a.name)} <span class="tag ${p.risk}">${p.risk === "moderate" ? "careful" : "risky"}</span></span>
             <span class="what">${orderIcon(p.order, 30)}<span>${esc(E.describe(s, p.order))} <small>· ${esc(costText(p.order))}</small></span></span>
             ${checkHTML(p.check)}</button>`; }).join("")}
-          <div class="prop scribe-tile"><span class="quill" aria-hidden="true">${QUILL}</span><span class="who">Your scribe <span class="mode${sampleReady ? " ai" : ""}" id="scribemode">${sampleReady ? "AI scribe" : "word scribe"}</span></span>
-            <p class="hint">Your own order, in your own words.</p>
-            <textarea id="ownwords" aria-label="Tell your scribe what to do" placeholder="${tone === "bad" ? "Buy 2 months of grain from the merchants" : "Plant olives"}"></textarea>
-            <div class="row"><button class="btn small" type="button" id="owngo">Ask the scribe</button></div>
-            <div id="ownans"></div></div></div>`;
+          ${scribeTile(tone)}</div>`;
       box.hidden = false;
       box.scrollIntoView({ behavior: reduce() ? "auto" : "smooth", block: "nearest" });
       const pick = await new Promise((res) => {
         box.querySelectorAll("button.prop[data-i]").forEach((b) => (b.onclick = () => res({ kind: "advice", i: +b.dataset.i })));
         const lb = $("letbe"); if (lb) lb.onclick = () => res({ kind: "none" });
-        $("owngo").onclick = async () => {
-          const text = $("ownwords").value.trim(); if (!text) return;
-          const say = (m, wait) => ($("ownans").innerHTML = `<div class="bubble${wait ? " wait" : ""}">${esc(m)}</div>`);
-          say("The scribe is writing…", true); $("owngo").disabled = true;
-          const r = await askScribe(text, `The card in front of the governor: "${c.title}" (${E.DECK_LABEL[c.deck]}). ${String(c.scribe_hint || "").replace(/\s+/g, " ")}`);
-          $("owngo").disabled = false;
-          if (!r.orders.length) { say(r.reply); return; }
-          const o = r.orders[0], problem = E.canDo(s, o);
-          if (problem) { say(`${r.reply}\n\nBut it cannot be done: ${problem}`); return; }
-          const ch = E.checkFor(s, c, { kind: "order", order: o });
-          $("ownans").innerHTML = `<div class="bubble">${esc(r.reply)}</div><button class="prop" type="button" id="owncommit" style="margin-top:8px"><span class="who" style="grid-column:1/-1">Give this order</span><span class="what" style="grid-column:1/-1">${orderIcon(o, 30)}<span>${esc(E.describe(s, o))} <small>· ${esc(costText(o))}</small></span></span>${checkHTML(ch)}</button>`;
-          $("owncommit").onclick = () => res({ kind: "order", order: o });
-        };
+        wireScribe(c, res, costText);
       });
       box.hidden = true;
       $("cards").classList.remove("deciding"); $("card-" + i).classList.remove("active");
@@ -1861,7 +1868,7 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
       await new Promise((go) => (done.onclick = go));
       unmodal(); cornerDie();
     },
-    async cardChoice(c, opts) {
+    async cardChoice(c, opts, tone) {
       const i = seasonCards.indexOf(c);
       document.querySelectorAll(".card").forEach((el) => el.classList.remove("active"));
       if (i >= 0) { $("card-" + i).classList.add("active"); $("cards").classList.add("deciding"); }
@@ -1869,10 +1876,15 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
       const whole = String(c.choice.prompt).replace(/\s+/g, " ").trim(), first = firstLine(whole), rest = whole.slice(first.length).trim();
       box.innerHTML = `<p class="eyebrow">${E.DECK_LABEL[c.deck]}</p><h2>${esc(c.title)}</h2>
         <p class="voice">${esc(first)}</p>${rest ? `<details class="more"><summary>More</summary>${esc(rest)}</details>` : ""}
-        <div class="choice" style="margin-top:10px">${opts.map((o, k) => `<button class="opt" type="button" data-i="${k}"><span class="key">${"ABCDEFG"[k]}</span><span class="what">${esc(o.label)}</span><span class="sub chips">${o.eff ? effChips(o.eff) : esc(o.sub || "")}${o.gain ? `<span class="chip up">${esc(o.gain)}</span>` : ""}</span>${checkHTML(o.check)}</button>`).join("")}</div>`;
+        <div class="advice three">${opts.map((o, k) => `<button class="prop opt" type="button" data-i="${k}"><span class="who" style="grid-column:1/-1"><span class="tag ${o.risk}">${o.risk === "moderate" ? "careful" : "risky"}</span></span><span class="what" style="grid-column:1/-1"><span>${esc(o.label)}</span></span><span class="sub chips" style="grid-column:1/-1">${o.eff ? effChips(o.eff) : esc(o.sub || "")}${o.gain ? `<span class="chip up">${esc(o.gain)}</span>` : ""}</span>${checkHTML(o.check)}</button>`).join("")}
+          ${scribeTile(tone)}</div>`;
       box.hidden = false;
       box.scrollIntoView({ behavior: reduce() ? "auto" : "smooth", block: "nearest" });
-      const pick = await waitPick(box);
+      const costText = (o) => { const [c0, m] = E.costOf(s, o); return [c0 ? E.intc(c0) + " den" : "", ...Object.entries(m).map(([g, q]) => `${q} ${E.nameOf(g).toLowerCase()}`)].filter(Boolean).join(", ") || "costs nothing"; };
+      const pick = await new Promise((res) => {
+        box.querySelectorAll("button.opt[data-i]").forEach((b) => (b.onclick = () => res(+b.dataset.i)));
+        wireScribe(c, res, costText);
+      });
       box.hidden = true;
       if (i >= 0) $("card-" + i).classList.remove("active");
       $("cards").classList.remove("deciding");
