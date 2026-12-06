@@ -4,7 +4,7 @@ These pictures will replace the line drawings on the Land, Sea and Omen cards, o
 
 ## Done so far
 
-31 of 57 cards have pictures. Cards marked **DONE** below are finished: do not generate them again.
+57 of 57 cards have pictures. Cards marked **DONE** below are finished: do not generate them again.
 
 - `e001-drought`
 - `e002-pirates`
@@ -24,7 +24,14 @@ These pictures will replace the line drawings on the Land, Sea and Omen cards, o
 - `e016-rome-troops`
 - `e017-rome-praise`
 - `e018-screw-press`
+- `e019-eagles`
+- `e020-lightning`
 - `e021-storm`
+- `e022-comet`
+- `e023-prophetess`
+- `e024-sacred-snake`
+- `e025-governors-dream`
+- `e026-birds-harbour`
 - `e027-wheeled-plough`
 - `e028-upright-loom`
 - `e029-brick-kiln`
@@ -33,9 +40,28 @@ These pictures will replace the line drawings on the Land, Sea and Omen cards, o
 - `e032-pilot-charts`
 - `e033-new-rig`
 - `e034-wine-in-aquileia`
+- `e035-cataract`
+- `e036-lean-year`
+- `e037-rich-year`
+- `e038-oil-in-aquileia`
+- `e039-plague-foretold`
 - `h01-sejanus`
 - `h02-credit-crisis`
+- `h03-tiberius-dies`
+- `h04-caligula-money`
+- `h05-caligula-god`
+- `h06-claudius`
+- `h07-scribonianus`
+- `h08-claudius-dies`
+- `h09-great-fire`
+- `h10-nero-dies`
+- `h11-danube-legions`
+- `h12-vespasian-dies`
+- `h13-vesuvius`
+- `h14-titus-dies`
+- `h15-dacian-war`
 - `q-land`
+- `q-omen`
 - `q-sea`
 
 ## How to use them (ChatGPT)
@@ -76,6 +102,7 @@ Fields, townspeople, raiders, inventions and disasters.
 
 
 
+
 **DONE: the picture is in the game. Do not generate it again.**
 
 Save as `e001-drought.png`. Attach `references/crop-vase-judge.png`.
@@ -89,6 +116,7 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 ```
 
 ### The garrison wants its pay raised
+
 
 
 
@@ -128,6 +156,7 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 
 
 
+
 **DONE: the picture is in the game. Do not generate it again.**
 
 Save as `e005-economist-salt.png`. Attach `economist.png`.
@@ -141,6 +170,7 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 ```
 
 ### Raiders come down from the hills
+
 
 
 
@@ -180,6 +210,7 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 
 
 
+
 **DONE: the picture is in the game. Do not generate it again.**
 
 Save as `e009-flood.png`. Attach `references/crop-vase-judge.png`.
@@ -193,6 +224,7 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 ```
 
 ### The earth shakes
+
 
 
 
@@ -232,6 +264,7 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 
 
 
+
 **DONE: the picture is in the game. Do not generate it again.**
 
 Save as `e011-unrest.png`. Attach `references/crop-vase-judge.png`.
@@ -245,6 +278,7 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 ```
 
 ### A bumper harvest
+
 
 
 
@@ -284,6 +318,7 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 
 
 
+
 **DONE: the picture is in the game. Do not generate it again.**
 
 Save as `e013-treasure.png`. Attach `references/crop-vase-judge.png`.
@@ -297,6 +332,7 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 ```
 
 ### A great vintage
+
 
 
 
@@ -333,6 +369,7 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 
 
 
+
 **DONE: the picture is in the game. Do not generate it again.**
 
 Save as `e027-wheeled-plough.png`. Attach `references/crop-vase-judge.png`.
@@ -346,6 +383,7 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 ```
 
 ### A better loom
+
 
 
 
@@ -378,6 +416,7 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 
 
 
+
 **DONE: the picture is in the game. Do not generate it again.**
 
 Save as `e029-brick-kiln.png`. Attach `references/crop-vase-judge.png`.
@@ -391,6 +430,7 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 ```
 
 ### Plague in the harbour quarter
+
 
 
 
@@ -419,6 +459,7 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 
 
 
+
 **DONE: the picture is in the game. Do not generate it again.**
 
 Save as `e031-marsh-fever.png`. Attach `references/crop-vase-judge.png`.
@@ -432,6 +473,7 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 ```
 
 ### A quiet season in the fields
+
 
 
 
@@ -460,6 +502,7 @@ Ships, trade, the harbour and the fleet.
 
 
 
+
 **DONE: the picture is in the game. Do not generate it again.**
 
 Save as `e002-pirates.png`. Attach `references/crop-vase-hoplite.png`.
@@ -473,6 +516,7 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 ```
 
 ### Epicadus wants a galley
+
 
 
 
@@ -494,6 +538,7 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 
 
 
+
 **DONE: the picture is in the game. Do not generate it again.**
 
 Save as `e006-treasurer-skimming.png`. Attach `treasurer.png`.
@@ -507,6 +552,7 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 ```
 
 ### Merchants bring cheap oil
+
 
 
 
@@ -526,6 +572,7 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 
 
 
+
 **DONE: the picture is in the game. Do not generate it again.**
 
 Save as `e016-rome-troops.png`. Attach `references/crop-vase-hoplite.png`.
@@ -541,6 +588,7 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 ### A letter from Capri
 
 
+
 **DONE: the picture is in the game. Do not generate it again.**
 
 Save as `e017-rome-praise.png`. Attach `references/crop-vase-judge.png`.
@@ -554,6 +602,7 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 ```
 
 ### A Greek engineer and his new press
+
 
 
 **DONE: the picture is in the game. Do not generate it again.**
@@ -582,6 +631,7 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 
 
 
+
 **DONE: the picture is in the game. Do not generate it again.**
 
 Save as `e021-storm.png`. Attach `references/crop-vase-hoplite.png`.
@@ -595,6 +645,7 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 ```
 
 ### A pilot's book of the coast
+
 
 **DONE: the picture is in the game. Do not generate it again.**
 
@@ -610,6 +661,7 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 
 ### A foresail from Alexandria
 
+
 **DONE: the picture is in the game. Do not generate it again.**
 
 Save as `e033-new-rig.png`. Attach `fleet.png`.
@@ -624,6 +676,7 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 
 ### Thirsty soldiers in Aquileia
 
+
 **DONE: the picture is in the game. Do not generate it again.**
 
 Save as `e034-wine-in-aquileia.png`. Attach `references/crop-vase-hoplite.png`.
@@ -637,6 +690,7 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 ```
 
 ### Ordinary traffic in the harbour
+
 
 **DONE: the picture is in the game. Do not generate it again.**
 
@@ -656,6 +710,7 @@ These are Sea cards too, and they arrive on fixed dates. Each has its own scene 
 
 ### Letter from Rome: Sejanus has fallen
 
+
 **DONE: the picture is in the game. Do not generate it again.**
 
 Save as `h01-sejanus.png`. Attach `references/crop-vase-judge.png`.
@@ -669,6 +724,7 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 ```
 
 ### Letter from Rome: money is short
+
 
 **DONE: the picture is in the game. Do not generate it again.**
 
@@ -684,6 +740,8 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 
 ### Letter from Rome: Tiberius is dead
 
+**DONE: the picture is in the game. Do not generate it again.**
+
 Save as `h03-tiberius-dies.png`. Attach `references/crop-vase-judge.png`.
 
 ```
@@ -695,6 +753,8 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 ```
 
 ### Letter from Rome: the Emperor needs gold
+
+**DONE: the picture is in the game. Do not generate it again.**
 
 Save as `h04-caligula-money.png`. Attach `references/crop-vase-hoplite.png`.
 
@@ -708,6 +768,8 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 
 ### Letter from Rome: Gaius is a god
 
+**DONE: the picture is in the game. Do not generate it again.**
+
 Save as `h05-caligula-god.png`. Attach `priest.png`.
 
 ```
@@ -719,6 +781,8 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 ```
 
 ### Letter from Rome: Gaius murdered
+
+**DONE: the picture is in the game. Do not generate it again.**
 
 Save as `h06-claudius.png`. Attach `references/crop-vase-hoplite.png`.
 
@@ -732,6 +796,8 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 
 ### Letter from Salona: the governor rebels
 
+**DONE: the picture is in the game. Do not generate it again.**
+
 Save as `h07-scribonianus.png`. Attach `references/crop-vase-hoplite.png`.
 
 ```
@@ -743,6 +809,8 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 ```
 
 ### Letter from Rome: Claudius is dead
+
+**DONE: the picture is in the game. Do not generate it again.**
 
 Save as `h08-claudius-dies.png`. Attach `references/crop-vase-judge.png`.
 
@@ -756,6 +824,8 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 
 ### Letter from Rome: the city burns
 
+**DONE: the picture is in the game. Do not generate it again.**
+
 Save as `h09-great-fire.png`. Attach `references/crop-vase-judge.png`.
 
 ```
@@ -767,6 +837,8 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 ```
 
 ### Letter from Rome: Nero is dead
+
+**DONE: the picture is in the game. Do not generate it again.**
 
 Save as `h10-nero-dies.png`. Attach `references/crop-vase-judge.png`.
 
@@ -780,6 +852,8 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 
 ### Letter from the Danube: the legions march for Vespasian
 
+**DONE: the picture is in the game. Do not generate it again.**
+
 Save as `h11-danube-legions.png`. Attach `references/crop-vase-hoplite.png`.
 
 ```
@@ -791,6 +865,8 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 ```
 
 ### Letter from Rome: Vespasian is dead
+
+**DONE: the picture is in the game. Do not generate it again.**
 
 Save as `h12-vespasian-dies.png`. Attach `references/crop-vase-judge.png`.
 
@@ -804,6 +880,8 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 
 ### Letter from Rome: a mountain buries Campania
 
+**DONE: the picture is in the game. Do not generate it again.**
+
 Save as `h13-vesuvius.png`. Attach `references/crop-vase-judge.png`.
 
 ```
@@ -816,6 +894,8 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 
 ### Letter from Rome: Titus is dead
 
+**DONE: the picture is in the game. Do not generate it again.**
+
 Save as `h14-titus-dies.png`. Attach `references/crop-vase-judge.png`.
 
 ```
@@ -827,6 +907,8 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 ```
 
 ### Letter from Rome: the Dacians cross the Danube
+
+**DONE: the picture is in the game. Do not generate it again.**
 
 Save as `h15-dacian-war.png`. Attach `references/crop-vase-hoplite.png`.
 
@@ -856,6 +938,7 @@ Signs from the gods, mostly read by Tertius Volusius.
 
 
 
+
 **DONE: the picture is in the game. Do not generate it again.**
 
 Save as `e007-priest-omens.png`. Attach `priest.png`.
@@ -870,6 +953,8 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 
 ### Eagles over the forum
 
+**DONE: the picture is in the game. Do not generate it again.**
+
 Save as `e019-eagles.png`. Attach `references/crop-vase-judge.png`.
 
 ```
@@ -881,6 +966,8 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 ```
 
 ### Lightning strikes the temple
+
+**DONE: the picture is in the game. Do not generate it again.**
 
 Save as `e020-lightning.png`. Attach `references/crop-vase-judge.png`.
 
@@ -894,6 +981,8 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 
 ### A comet over the bay
 
+**DONE: the picture is in the game. Do not generate it again.**
+
 Save as `e022-comet.png`. Attach `references/crop-vase-judge.png`.
 
 ```
@@ -905,6 +994,8 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 ```
 
 ### A prophetess in the market
+
+**DONE: the picture is in the game. Do not generate it again.**
 
 Save as `e023-prophetess.png`. Attach `references/crop-vase-judge.png`.
 
@@ -918,6 +1009,8 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 
 ### A serpent in the temple
 
+**DONE: the picture is in the game. Do not generate it again.**
+
 Save as `e024-sacred-snake.png`. Attach `references/crop-vase-judge.png`.
 
 ```
@@ -929,6 +1022,8 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 ```
 
 ### The governor's dream
+
+**DONE: the picture is in the game. Do not generate it again.**
 
 Save as `e025-governors-dream.png`. Attach `references/crop-vase-judge.png`.
 
@@ -942,6 +1037,8 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 
 ### Seabirds fly inland
 
+**DONE: the picture is in the game. Do not generate it again.**
+
 Save as `e026-birds-harbour.png`. Attach `references/crop-vase-judge.png`.
 
 ```
@@ -953,6 +1050,8 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 ```
 
 ### The physician who restores sight
+
+**DONE: the picture is in the game. Do not generate it again.**
 
 Save as `e035-cataract.png`. Attach `references/crop-vase-judge.png`.
 
@@ -966,6 +1065,8 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 
 ### The liver shows a lean year
 
+**DONE: the picture is in the game. Do not generate it again.**
+
 Save as `e036-lean-year.png`. Attach `priest.png`.
 
 ```
@@ -977,6 +1078,8 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 ```
 
 ### The liver shows a rich year
+
+**DONE: the picture is in the game. Do not generate it again.**
 
 Save as `e037-rich-year.png`. Attach `priest.png`.
 
@@ -990,6 +1093,8 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 
 ### Sell your oil in Aquileia
 
+**DONE: the picture is in the game. Do not generate it again.**
+
 Save as `e038-oil-in-aquileia.png`. Attach `priest.png`.
 
 ```
@@ -1002,6 +1107,8 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 
 ### A sickness is coming by sea
 
+**DONE: the picture is in the game. Do not generate it again.**
+
 Save as `e039-plague-foretold.png`. Attach `priest.png`.
 
 ```
@@ -1013,6 +1120,8 @@ Style: two colours only, clay orange and black. No shading, no hatching, no grad
 ```
 
 ### The gods are silent
+
+**DONE: the picture is in the game. Do not generate it again.**
 
 Save as `q-omen.png`. Attach `priest.png`.
 
