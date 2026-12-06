@@ -11,7 +11,7 @@
   const FREE_ORDERS = 1;                 // after the three card decisions, the governor gives one order of his own
   const TAX_RATES = { low: [0.25, +1], normal: [0.4, 0], high: [0.55, -2] };   // denarii a person a season, loyalty a season (v4)
   const TAX_STEPS = ["low", "normal", "high"];
-  const ARMY_PAY = 4, TRIBUTE = 3000, TRIBUTE_PAID_FAVOUR = 5, TRIBUTE_MISSED_FAVOUR = -20, TRIBUTE_DEBT_PENALTY = 1.5;
+  const ARMY_PAY = 4, TRIBUTE = 3000, TRIBUTE_PAID_FAVOUR = 5, TRIBUTE_MISSED_FAVOUR = -15, TRIBUTE_DEBT_PENALTY = 1.2, TRIBUTE_MISSED_BASE = -5;   // v52: a missed tribute costs 5, plus up to 10 more by the share unpaid (was a flat 20); the debt carries a fifth more (was half)
   const GRAIN_EATEN = 3, GRAIN_BASE_EATERS = 4600, GRAIN_PRICE = 500;
   const CITY = (D.cities || [{ id: "acruvium", name: "Acruvium", field_plots: 12, field_plots_max: 16, traits: "" }])[0];
   const TOWN_PLOTS = 12, FIELD_PLOTS = +CITY.field_plots || 12, BASE_WHEAT = 2;   // v14: half as many terraces, each twice the size
@@ -1668,9 +1668,9 @@
       } else if (s.treasury >= due) {
         s.treasury -= due; s.tribute_debt = 0; s.favour += TRIBUTE_PAID_FAVOUR; notes.push(`The tribute of ${intc(due)} denarii sails for Rome.`);
       } else {
-        const short = due - s.treasury; s.treasury = 0;
-        s.tribute_debt = Math.round(short * TRIBUTE_DEBT_PENALTY); s.favour += TRIBUTE_MISSED_FAVOUR;
-        notes.push(`Rome receives only part of its tribute. ${intc(s.tribute_debt)} denarii are owed next year.`);
+        const short = due - s.treasury, hit = Math.round(TRIBUTE_MISSED_BASE + (TRIBUTE_MISSED_FAVOUR - TRIBUTE_MISSED_BASE) * short / due); s.treasury = 0;
+        s.tribute_debt = Math.round(short * TRIBUTE_DEBT_PENALTY); s.favour += hit;
+        notes.push(`Rome receives only part of its tribute (${intc(due - short)} of ${intc(due)}): favour ${hit}. ${intc(s.tribute_debt)} denarii are owed next year.`);
       }
     }
     // grain: the wheat harvest, fisheries, and three months eaten
@@ -2046,6 +2046,17 @@
     return [merchantOrder(s, { grain: need }), grainConvoy(s, need), merchantOrder(s, { grain: 1 }), b("wheat"), b("fishery")]
       .find((x) => x && !canDo(s, x)) || null;
   }
+  /** v52: tribute advice: when the chest will not cover Rome's due within two seasons, Felix's careful answer on every card is money. */
+  function tributeAdvice(s) {
+    const ttt = turnsToTribute(s); if (ttt === undefined || ttt > 2) return null;
+    const due = TRIBUTE + (s.tribute_debt || 0), income = s.people * TAX_RATES[s.tax][0] - (s.army + troopsOf(s).slingers) * ARMY_PAY;
+    const gap = due - (s.treasury + Math.max(0, income) * ttt);
+    if (gap <= 0) return null;
+    const sale = ttt >= 1 ? sellConvoy(s, ["wine", "oil", "fish", "cloth", "salt", "timber", "iron"], { wine: FESTIVAL_WINE_KEEP, timber: 20, iron: 10 }) : null;   // a convoy is back in a season
+    const tax = s.tax === "low" && s.loyalty >= 58 ? order("raise_taxes") : null;   // back to normal only: high taxes bring rebellion
+    const o = [sale, tax].find((x) => x && !canDo(s, x));
+    return o ? { o, due, gap: Math.round(gap), ttt } : null;
+  }
   /** The two proposals for a card that asks no question of its own. */
   function proposals(s, c) {
     const tone = cardTone(c), ca = CARD_ADVICE[c.id], [mod, risky] = ca ? ca.pair : (PAIRS[c.deck] || PAIRS.land)[tone];
@@ -2057,8 +2068,11 @@
     const grainFix = grainAdvice(s);   // v47: hunger first, whatever the card is about
     if (grainFix) out.push({ who: "economist", risk: "moderate", order: grainFix, grain: true,
       say: `Only ${s.grain.toFixed(1)} months of grain, Governor. Whatever this card brings, the people must eat first.` });
+    const payFix = !grainFix && tributeAdvice(s);   // v52: then Rome's tribute
+    if (payFix) out.push({ who: "treasurer", risk: "moderate", order: payFix.o, tribute: true,
+      say: `Rome wants ${intc(payFix.due)} denarii ${payFix.ttt === 0 ? "this season" : `in ${payFix.ttt} season${payFix.ttt > 1 ? "s" : ""}`}, and we shall be ${intc(payFix.gap)} short. Whatever this card brings, let us ${lower(describe(s, payFix.o))} first.` });
     for (const [who, risk] of [[mod, "moderate"], [risky, "risky"]]) {
-      if (risk === "moderate" && grainFix) continue;
+      if (risk === "moderate" && (grainFix || payFix)) continue;
       const fit = (ca && ca[who] ? ca[who](s) : []).find((x) => x && !canDo(s, x) && !out.some((p) => sameOrder(p.order, x)));   // first what answers the card
       const o = fit || wishes(s, who, tone).concat(fallback).find((x) => x && inDeck(x) && !canDo(s, x) && !out.some((p) => sameOrder(p.order, x)));
       const said = fit && ca.say && ca.say[adviceKey(fit)];
