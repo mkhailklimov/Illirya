@@ -34,6 +34,7 @@
   const TREATY_TARGET = 11, BATTLE_TARGET = 12, MARCH_MIN_ARMY = 150, HOSTILE_SEASONS = 12, RAID_WEIGHT = 3;
   // Rules v5: every card's decision is a check, rolled when all three are made
   const DIE_OF = { land: "opal", sea: "aquamarine", omen: "onyx" };
+  const GRAIN_ADVICE = 4.5;             // v47: below this many months of grain, the careful advice on every card is grain
   const CHECK_DC = { moderate: 6, risky: 11, own: 9, letbe_bad: 9, letbe: 4, option: 3 };
   const WIND_SEA = { N: [-3, "the bora is rising"], S: [-1, "a hot wind from Africa"], W: [1, "a gentle west wind"], SW: [-2, "the stormy Africus"], E: [0, ""], CALM: [3, "a flat calm"] };
   const BONUS_CAP = 8;
@@ -1936,6 +1937,13 @@
   };
   const adviceKey = (o) => (o.id === "build" ? (CARD_ADVICE_BUILD_KEY[o.building] || o.building) : o.id);
   const CARD_ADVICE_BUILD_KEY = { temple: "build" };
+  /** v47: the grain order the economist puts first when grain is low: bought grain if it can come, else wheat or a fishery. */
+  function grainAdvice(s) {
+    if (s.grain >= GRAIN_ADVICE) return null;
+    const need = s.grain < 3 ? 4 : 3;
+    return [merchantOrder(s, { grain: need }), grainConvoy(s, need), merchantOrder(s, { grain: 1 }), b("wheat"), b("fishery")]
+      .find((x) => x && !canDo(s, x)) || null;
+  }
   /** The two proposals for a card that asks no question of its own. */
   function proposals(s, c) {
     const tone = cardTone(c), ca = CARD_ADVICE[c.id], [mod, risky] = ca ? ca.pair : (PAIRS[c.deck] || PAIRS.land)[tone];
@@ -1944,7 +1952,11 @@
       land: [b("wheat"), b("houses"), order("hear_petitions"), order("recruit"), order("train_slingers"), b("woodcutters"), order("hang_brigands")],
       omen: [order("visit_temple"), order("honour_tiberius"), order("listen_sages"), order("honour_rome"), order("hold_festival"), b("temple")] }[c.deck] || [];
     const inDeck = (x) => domainOf(x) === c.deck || (c.deck === "omen" && x.id === "lower_taxes");
+    const grainFix = grainAdvice(s);   // v47: hunger first, whatever the card is about
+    if (grainFix) out.push({ who: "economist", risk: "moderate", order: grainFix, grain: true,
+      say: `Only ${s.grain.toFixed(1)} months of grain, Governor. Whatever this card brings, the people must eat first.` });
     for (const [who, risk] of [[mod, "moderate"], [risky, "risky"]]) {
+      if (risk === "moderate" && grainFix) continue;
       const fit = (ca && ca[who] ? ca[who](s) : []).find((x) => x && !canDo(s, x) && !out.some((p) => sameOrder(p.order, x)));   // first what answers the card
       const o = fit || wishes(s, who, tone).concat(fallback).find((x) => x && inDeck(x) && !canDo(s, x) && !out.some((p) => sameOrder(p.order, x)));
       const said = fit && ca.say && ca.say[adviceKey(fit)];
