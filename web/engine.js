@@ -959,6 +959,10 @@
       let fire = shooters.reduce((a2, u) => a2 + missileOf(u.type, enemy) * (u.row === "walls" ? 1.25 : 1), 0);
       if (kit.pila && here.some((u) => u.type === "cohort" && u.row === "line")) fire += CUT.pila;   // the javelins, thrown just before the clash
       fire += engineFire[i];
+      const fireBy = {};   // v49: who shoots in this lane, for the account of the volley
+      for (const u of shooters) { const k = u.type.startsWith("militia") ? "militia" : u.type === "sling" ? "slingers" : "archers"; fireBy[k] = (fireBy[k] || 0) + missileOf(u.type, enemy) * (u.row === "walls" ? 1.25 : 1); }
+      if (kit.pila && here.some((u) => u.type === "cohort" && u.row === "line")) fireBy.javelins = CUT.pila;
+      if (engineFire[i]) fireBy.engines = engineFire[i];
       const shielded = here.some((u) => SHIELDS.includes(u.type) && u.row !== "pursue" && u.row !== "guard");
       const exposed = !shielded && shooters.some((u) => u.row !== "walls");
       const foe0 = Math.round(enemy.men * enemy.share[i]), foe = Math.round(foe0 * (enemy.quality || 1));
@@ -971,11 +975,20 @@
       if (strikeLane === i && foe >= 5 && !hasGround(enemy, i, "rocks")) parts.push(["our horsemen strike their flank", CAVALRY_STRIKE]);
       if (hasGround(enemy, i, "hill") && foe >= 5 && ours) parts.push(["we hold the hill", 1]);
       const charge = foe < 5 ? [] : [enemy.fury ? ["their wild charge", enemy.fury] : null, hasGround(enemy, i, "brook") ? ["they wade the brook", -2] : null, hasGround(enemy, i, "rocks") ? ["the rocks break their ranks", -1] : null].filter(Boolean);
-      return { lane: LANES[i], i, foe0, foe, fire, shooters: shooters.length, engines: engineCount[i], exposed: exposed && foe >= 5, ours, reserve, men, parts, charge,
+      return { lane: LANES[i], i, foe0, foe, fire, fireBy, shooters: shooters.length, engines: engineCount[i], exposed: exposed && foe >= 5, ours, reserve, men, parts, charge,
         walls: !ours && foe >= 5 && ((enemy.walled && hd > 0) || (enemy.home && !enemy.walled)), empty: foe < 5, units: here.map((u) => u.type),
         ground: (enemy.features || []).filter((x) => x.lane === i).map((x) => x.kind) };
     });
     return { lanes, horse: horse ? horse.row : null, placed, f, machines };
+  }
+  /** v49: n dead shared among the shooters in proportion to their fire, in whole men (largest remainders). */
+  function splitBy(n, w) {
+    const keys = Object.keys(w).filter((k) => w[k] > 0), sum = keys.reduce((a, k) => a + w[k], 0);
+    if (!n || !sum) return {};
+    const raw = keys.map((k) => [k, n * w[k] / sum]), out = Object.fromEntries(raw.map(([k, v]) => [k, Math.floor(v)]));
+    let left = n - Object.values(out).reduce((a, v) => a + v, 0);
+    raw.sort((a, b) => (b[1] % 1) - (a[1] % 1)).forEach(([k]) => { if (left > 0) { out[k]++; left--; } });
+    return out;
   }
   const throwTier = (r, total, dc) => (r === 1 ? 0 : r === 20 ? 1.5 : total >= dc ? 1 : .4);
   /** One battle in three throws. rnd is the random source; returns the lanes' fates and every die thrown, phase by phase. */
@@ -996,7 +1009,9 @@
       const frac = Math.min(MISSILE_CAP, l.fire * tier * (hasGround(enemy, l.i, "forest") ? .5 : 1) * (hasGround(enemy, l.i, "hill") ? 1.25 : 1)), k = Math.round(l.foeNow * frac);
       l.foeNow -= k; l.foeMor -= Math.round(frac * 90);
       if (l.foeNow < 5) l.fate = "won";
-      return snap(l, { lane: l.i, who: "missiles", roll: r, bonus: b, dc: BATTLE_DC, ok: tier >= 1, great: r === 20 }, p0);
+      const x = snap(l, { lane: l.i, who: "missiles", roll: r, bonus: b, dc: BATTLE_DC, ok: tier >= 1, great: r === 20 }, p0);
+      x.by = splitBy(x.killed, l.fireBy || {});
+      return x;
     });
     if (shots.length) phases.push({ id: "missiles", rolls: shots });
     // 2. their charge: a die for each lane
@@ -1054,6 +1069,7 @@
   }
   /** Fight the battle. Returns true for a victory. A governor who leads and loses falls or is taken, unless his horsemen carry him off. */
   async function battle(s, enemy, notes) {
+    const notesAt = notes.length;   // v49: what this battle adds to the season's notes
     s.army = Math.max(0, Math.trunc(s.army));   // card effects this season may have taken it below zero before the clamp
     s.troops = Object.fromEntries(Object.entries(troopsOf(s)).map(([k, v]) => [k, Math.max(0, v)]));
     s.militia = { allies: enemy.home ? alliesFor(s) : [] };
@@ -1125,6 +1141,15 @@
       }
     }
     if (helpers.length) notes.push(`${helpers.join(" and ").replace(/^./, (m) => m.toUpperCase())} go home.`);
+    // v49: the reckoning, shown before the judgement: our dead by kind, the wounded, their dead, fled and run down
+    const foeDead = result.lanes.reduce((a, l) => a + Math.max(0, (l.foe0 || 0) - Math.round(l.foeNow * l.fq)), 0);
+    const foeLeft = result.lanes.reduce((a, l) => a + (l.empty ? 0 : Math.max(0, Math.round(l.foeNow * l.fq))), 0);
+    const runDown = won && st.horse === "pursue" && f.cavalry ? Math.min(foeLeft, Math.round(foeLeft * .3)) : 0;
+    if (runDown) notes.push(`Our horsemen ride down ${runDown} ${enemy.kind === "pirates" ? "pirates" : "of them"} as they flee.`);
+    const reck = { won, enemy: { men: enemy.men, dead: foeDead + runDown, fled: won ? foeLeft - runDown : 0, held: won ? 0 : foeLeft, runDown, kind: enemy.kind },
+      ours: { legionaries: deadInf, slingers: deadSling, archers: deadArch, horsemen: deadCav, militia: deadMil },
+      wounded: dead && !s.over ? Math.round(dead * 1.5) : 0, notes: notes.slice(notesAt) };
+    if (ui.battleReckoning) await ui.battleReckoning(enemy, reck);
     if (won && !s.over) await judgement(s, enemy, notes);
     s.last_battle = { turn: s.turn, enemy, plan, odds: null, won, lead, rounds: result.rounds.length, fates: result.lanes.map((l) => l.fate) };
     s.militia = null;

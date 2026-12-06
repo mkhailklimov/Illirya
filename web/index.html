@@ -375,6 +375,9 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
 .mor { display: grid; grid-template-columns: 34px 1fr; gap: 3px 6px; align-items: center; width: 100%; font-size: 11.5px; color: var(--mute); }
 .mor i { display: block; height: 7px; border-radius: 4px; background: var(--faint); overflow: hidden; } .mor i b { display: block; height: 100%; }
 .mor .us b { background: #6fbf87; } .mor .them b { background: #e05252; }
+.reckon .prices td.n { text-align: right; font-variant-numeric: tabular-nums; }
+.reckon .prices tr.tot td { color: var(--gold-pale); border-top: 1px solid var(--line); }
+.reck-notes { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14.5px; color: var(--ink); }
 .rounds-log { font-size: 13.5px; color: var(--mute); min-height: 2.6em; text-align: center; }
 /* rules v6: the battlefield */
 .war-call { display: grid; gap: 10px; border: 1px solid var(--crimson); border-radius: 14px; padding: 12px 14px; background: rgba(90, 16, 32, .35); }
@@ -1402,6 +1405,25 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
         draw();
       });
     },
+    /** v49: after the battle, the count: ours by kind, the wounded, theirs dead, fled and run down. */
+    async battleReckoning(enemy, r) {
+      const foes = enemy.kind === "pirates" ? "pirates" : enemy.kind === "brigands" ? "brigands" : enemy.kind === "rebels" ? "rebels" : "tribesmen";
+      const ours = Object.entries(r.ours).filter(([, n]) => n > 0), lost = ours.reduce((a, [, n]) => a + n, 0);
+      const row = (label, n, cls) => `<tr${cls ? ` class="${cls}"` : ""}><td>${esc(label)}</td><td class="n">${E.intc(n)}</td></tr>`;
+      modal(`<div class="dialog reckon" role="dialog" aria-label="After the battle"><p class="eyebrow" style="margin:0">${esc(enemy.where)}</p>
+        <h2 style="margin:0">After the battle: ${r.won ? "the field is ours" : "the field is theirs"}</h2>
+        <div class="twocol"><div><p class="eyebrow">Our dead</p><table class="prices"><tbody>
+          ${ours.length ? ours.map(([k, n]) => row(k.replace(/^./, (m) => m.toUpperCase()), n)).join("") : row("None fell", 0)}
+          ${lost ? row("All our dead", lost, "tot") : ""}${r.wounded ? row("Wounded, to the surgeons", r.wounded) : ""}</tbody></table></div>
+        <div><p class="eyebrow">The ${esc(foes)}</p><table class="prices"><tbody>
+          ${row("Came against us", r.enemy.men)}${row("Fell in the fight", r.enemy.dead - r.enemy.runDown)}${r.enemy.runDown ? row("Ridden down as they fled", r.enemy.runDown) : ""}
+          ${r.won ? row("Fled", r.enemy.fled) : row("Hold the field", r.enemy.held)}${row("All their dead", r.enemy.dead, "tot")}</tbody></table></div></div>
+        ${r.notes.length ? `<ul class="reck-notes">${r.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
+        <div class="row" style="justify-content:center"><button class="btn" type="button" id="rdone">Continue</button></div></div>`);
+      const d = $("rdone"); d.focus();
+      await new Promise((ok) => (d.onclick = ok));
+      unmodal();
+    },
     async battleDice(enemy, st, result, won, lead) {
       const faces = D.dice.bloodstone || D.dice[stone];
       const PH = { missiles: ["1 · Our engines, slingers and archers", "One die for each lane where they stand, all shooting together: 10 or more strikes home."],
@@ -1412,10 +1434,12 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
       const sgn = (b) => (b ? ` ${b > 0 ? "+" : "−"} ${Math.abs(b)}` : "");
       const foes = enemy.kind === "pirates" ? "pirates" : enemy.kind === "brigands" ? "brigands" : enemy.kind === "rebels" ? "rebels" : "tribesmen";
       const AFTER = { missiles: "After the volley", charge: "After their charge", counter: "After our counter-attack" };
+      const SHOOTER = { slingers: "slingers", archers: "archers", militia: "village militia", engines: "engines", javelins: "javelins" };
       // v19: one plain sentence per die, with the dead on both sides
       const said = (ph, x) => {
         const total = x.roll + (x.bonus || 0), dice = `${x.roll}${sgn(x.bonus)}${x.bonus ? ` = ${total}` : ""}`;
-        if (ph === "missiles") return `${dice}: ${x.roll === 1 ? "wasted" : x.ok ? "on target" : "scattered"}. ${x.killed} ${foes} fall.`;
+        if (ph === "missiles") { const by = Object.entries(x.by || {}).filter(([, n]) => n > 0).map(([k, n]) => `${SHOOTER[k] || k} ${n}`);
+          return `${dice}: ${x.roll === 1 ? "wasted" : x.ok ? "on target" : "scattered"}. ${x.killed} ${foes} fall${by.length > 1 ? ` (${by.join(", ")})` : by.length ? ` to our ${by[0].replace(/ \d+$/, "")}` : ""}.`; }
         if (ph === "charge" && x.exposed) return `${x.roll} (they need ${x.dc}): ${x.ok ? "they catch our slingers and archers in the open and cut them down" : "our slingers and archers slip back behind the lines"}.`;
         if (ph === "charge") return `${dice}: ${x.ok ? `they break into our line. ${x.fell} of ours fall` : `our line holds. ${x.killed} ${foes} fall`}${x.ok && x.killed ? `, ${x.killed} of theirs` : ""}.${x.relieved ? " The second line steps in." : ""}`;
         return `${dice}: ${x.ok ? `we throw them back. ${x.killed} ${foes} fall${x.fell ? `, ${x.fell} of ours` : ""}` : `we are thrown back. ${x.fell} of ours fall${x.killed ? `, ${x.killed} of theirs` : ""}`}.`;
@@ -1459,7 +1483,9 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
         });
         // the score so far, lane by lane
         const sum = $("bsum"); sum.hidden = false;
-        sum.innerHTML = `<b>${AFTER[ph.id]}</b>` + st.lanes.map((l, k) => l.empty ? "" : `<span>${esc(l.lane)}: ours ${left[k].ours}, ${foes} ${left[k].theirs}${$("bt-" + k).textContent && $("bt-" + k).textContent !== "—" ? ` · ${esc($("bt-" + k).textContent.toLowerCase())}` : ""}</span>`).join("");
+        const volley = ph.id === "missiles" ? ph.rolls.reduce((a, x) => { for (const [k, n] of Object.entries(x.by || {})) a[k] = (a[k] || 0) + n; return a; }, {}) : null;
+        const volleyLine = volley && Object.keys(volley).length ? `<span>${Object.entries(volley).filter(([, n]) => n > 0).map(([k, n]) => `${SHOOTER[k] || k}: ${n} ${foes} down`).join(" · ") || `no ${foes} fall`}</span>` : "";
+        sum.innerHTML = `<b>${AFTER[ph.id]}</b>` + volleyLine + st.lanes.map((l, k) => l.empty ? "" : `<span>${esc(l.lane)}: ours ${left[k].ours}, ${foes} ${left[k].theirs}${$("bt-" + k).textContent && $("bt-" + k).textContent !== "—" ? ` · ${esc($("bt-" + k).textContent.toLowerCase())}` : ""}</span>`).join("");
         await sleep(reduce() ? 100 : 500);
       }
       result.lanes.forEach((l, k) => { if (!$("bt-" + k).textContent || $("bt-" + k).textContent === "—") { $("bt-" + k).textContent = l.empty ? "—" : l.fate === "won" ? "They give way" : "We give way"; $("bt-" + k).className = "tier " + (l.empty ? "" : l.fate === "won" ? "success" : "disaster"); } });
