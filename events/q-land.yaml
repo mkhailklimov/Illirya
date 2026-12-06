@@ -6,7 +6,7 @@ category: quiet
 seasons: any
 years: [30, 89]
 trigger: random
-chance: 0.30               # DRAFT: weight against the deck's other cards
+chance: 0.24               # v55 (was 0.30): fewer quiet seasons. DRAFT: weight against the deck's other cards
 once: false
 effects: {}
 scribe_hint: Nothing remarkable; the farmers work and the goats graze.

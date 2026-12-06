@@ -28,7 +28,7 @@
   const FIELD_PLOTS_MAX = +CITY.field_plots_max || 16, CLEAR_SEASONS = 2;     // clearing new fields (the tribes' land comes on top)
   // Rules v4
   const GROWTH_BASE = 0.015, GROWTH_HAPPY = 0.005;   // people per season in peace; +0.5% when loyalty is 60 or more
-  const GROWTH_MIN_LOYALTY = 40, GROWTH_MIN_GRAIN = 2;
+  const GROWTH_MIN_LOYALTY = 40, GROWTH_MIN_GRAIN = 2;   // v55: newcomers come only if our own fields feed the town
   const GAMBLE_DIE = 20, GAMBLE_TARGET = 10;          // a risky proposal is a d20 + the advisor's talent
   const GAMBLE_STAT = { general: "strategy", fleet: "experience", treasurer: "logic", economist: "persuasion", priest: "persuasion" };
   const TREATY_TARGET = 11, BATTLE_TARGET = 12, MARCH_MIN_ARMY = 150, HOSTILE_SEASONS = 12, RAID_WEIGHT = 3;
@@ -1656,7 +1656,7 @@
     // army pay
     const tr = troopsOf(s);
     const pay = (s.army + tr.slingers) * Math.max(1, ARMY_PAY - stat(s, "army_pay_discount")) + tr.archers * ARCHER_PAY + tr.cavalry * CAVALRY_PAY + tr.engines * ENGINE_UPKEEP + tr.ballistae * BALLISTA_UPKEEP + (s.warships || 0) * TRIREME_UPKEEP;
-    if (s.treasury >= pay) s.treasury -= pay;
+    if (pay <= 0 || s.treasury >= pay) s.treasury -= Math.max(0, pay);   // v55: no soldiers, no pay (a zero bill once divided by zero)
     else {
       const unpaid = (pay - s.treasury) / pay; s.treasury = 0;
       const tens = Math.ceil(unpaid * 10), lost = Math.round(s.army * 0.05 * tens);
@@ -1716,6 +1716,8 @@
     // people
     if (hunger) s.people = Math.round(s.people * 0.95);
     else if (s.calamity_turn === s.turn) notes.push("No newcomers this season: word of the troubles has spread along the coast.");
+    else if ((() => { const o = grainOutlook(s); return o.year < o.need - .5; })())   // v55: a town that cannot feed itself draws no one
+      notes.push("No newcomers this season: our fields do not feed the town. Plant wheat, or win land from the tribes.");
     else if (s.grain >= GROWTH_MIN_GRAIN && s.loyalty >= GROWTH_MIN_LOYALTY) {
       const room = housing(s), rate = GROWTH_BASE + (s.loyalty >= 60 ? GROWTH_HAPPY : 0);
       if (s.people < room) {
@@ -2054,15 +2056,18 @@
     const year = SEASONS.reduce((a, sea) => a + per(sea), 0);
     return { min: Math.round(min * 10) / 10, year: Math.round(year * 10) / 10, need: GRAIN_EATEN * SEASONS.length };
   }
+  const CASH_CROPS = ["vineyard", "olives", "pasture"];
+  const lasting = (s) => [b("wheat"), fieldsFull(s) && fieldPlots(s) < FIELD_PLOTS_MAX ? order("clear_land") : null, b("fishery")];
   function grainAdvice(s) {
     const o = grainOutlook(s);
     if (s.grain < GRAIN_ADVICE || o.min < 1) {   // hunger ahead: buy while the ships still sail
       const need = Math.max(s.grain < 3 ? 4 : 3, Math.min(6, Math.ceil(1.5 - o.min)));
-      const x = [merchantOrder(s, { grain: need }), grainConvoy(s, need), merchantOrder(s, { grain: 1 }), b("wheat"), b("fishery")].find((x) => x && !canDo(s, x));
+      // v55: after the season's purchases, the lasting cure (a terrace, new fields), else a town of many thousands buys two months a season and starves
+      const x = [merchantOrder(s, { grain: need }), grainConvoy(s, need), ...lasting(s), merchantOrder(s, { grain: 1 })].find((x) => x && !canDo(s, x));
       return x ? { o: x, urgent: true, look: o } : null;
     }
     if (o.year < o.need - .5) {   // the town grows less than it eats: another terrace (or, with no field left, the sea)
-      const x = [b("wheat"), fieldsFull(s) && fieldPlots(s) < FIELD_PLOTS_MAX ? order("clear_land") : null, b("fishery")].find((x) => x && !canDo(s, x));
+      const x = lasting(s).find((x) => x && !canDo(s, x));
       return x ? { o: x, urgent: false, look: o } : null;
     }
     return null;
@@ -2094,6 +2099,7 @@
       omen: [order("visit_temple"), order("honour_tiberius"), order("listen_sages"), order("honour_rome"), order("hold_festival"), b("temple")] }[c.deck] || [];
     const inDeck = (x) => domainOf(x) === c.deck || (c.deck === "omen" && x.id === "lower_taxes");
     // v54 order: hunger ahead, then a restless town, then Rome's tribute, then fields for the years ahead, then a town merely murmuring
+    const look = grainOutlook(s), breadShort = look.year < look.need - .5;   // v55: while the fields grow less bread than the town eats, no field goes to vines, olives or sheep
     const gf = grainAdvice(s), urgentCalm = s.restless || s.loyalty < LOYALTY_ADVICE - 4;
     let calm = !(gf && gf.urgent) && urgentCalm && loyaltyAdvice(s);
     const payFix = !(gf && gf.urgent) && !calm && tributeAdvice(s);
@@ -2103,15 +2109,15 @@
       say: s.restless ? `The town is restless, Governor: loyalty ${Math.round(s.loyalty)}, and below ${REBELLION_BELOW} for a season already. If it is still below at the season's end, they rise. Whatever this card brings, ${lower(describe(s, calm))} first.`
         : `Loyalty is ${Math.round(s.loyalty)}; below ${REBELLION_BELOW} for two seasons, the town rises. Whatever this card brings, let us ${lower(describe(s, calm))} first.` });
     if (grainFix) out.push({ who: "economist", risk: "moderate", order: grainFix, grain: true,
-      say: gf.urgent ? (s.grain < GRAIN_ADVICE ? `Only ${s.grain.toFixed(1)} months of grain, Governor. Whatever this card brings, the people must eat first.`
+      say: gf.urgent && ["merchants", "send_convoy"].includes(grainFix.id) ? (s.grain < GRAIN_ADVICE ? `Only ${s.grain.toFixed(1)} months of grain, Governor. Whatever this card brings, the people must eat first.`
           : `We have ${s.grain.toFixed(1)} months of grain, but before next Summer's harvest it runs out${seasonOf(s.turn)[0].sailing === "yes" ? ", and in Winter no ship comes" : ""}. Whatever this card brings, let us lay in grain now.`)
         : `Our fields grow ${gf.look.year.toFixed(0)} months of bread a year and the town eats ${gf.look.need}. Whatever this card brings, let us ${lower(describe(s, grainFix))}: every year short is a winter of hunger.` });
     if (payFix) out.push({ who: "treasurer", risk: "moderate", order: payFix.o, tribute: true,
       say: `Rome wants ${intc(payFix.due)} denarii ${payFix.ttt === 0 ? "this season" : `in ${payFix.ttt} season${payFix.ttt > 1 ? "s" : ""}`}, and we shall be ${intc(payFix.gap)} short. Whatever this card brings, let us ${lower(describe(s, payFix.o))} first.` });
     for (const [who, risk] of [[mod, "moderate"], [risky, "risky"]]) {
       if (risk === "moderate" && (grainFix || calm || payFix)) continue;
-      const fit = (ca && ca[who] ? ca[who](s) : []).find((x) => x && !canDo(s, x) && !out.some((p) => sameOrder(p.order, x)));   // first what answers the card
-      const o = fit || wishes(s, who, tone).concat(fallback).find((x) => x && inDeck(x) && !canDo(s, x) && !out.some((p) => sameOrder(p.order, x)));
+      const fit = (ca && ca[who] ? ca[who](s) : []).find((x) => x && !canDo(s, x) && !out.some((p) => sameOrder(p.order, x)) && !(breadShort && CASH_CROPS.includes(x.building)));   // first what answers the card
+      const o = fit || wishes(s, who, tone).concat(fallback).find((x) => x && inDeck(x) && !canDo(s, x) && !out.some((p) => sameOrder(p.order, x)) && !(breadShort && CASH_CROPS.includes(x.building)));
       const said = fit && ca.say && ca.say[adviceKey(fit)];
       if (o) out.push({ who, risk, order: o, say: said || pitch(s, who, tone, o, c) });
     }

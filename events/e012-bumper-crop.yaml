@@ -5,7 +5,7 @@ category: nature
 seasons: [Summer, Autumn]
 years: [30, 89]
 trigger: random
-chance: 0.10
+chance: 0.085                # v55 (was 0.10)
 once: false
 effects: {grain: 2.5, loyalty: 2}            # DRAFT
 scribe_hint: Carts groan under the sheaves; the threshing floors are busy until dark.

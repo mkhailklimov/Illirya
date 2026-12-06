@@ -5,7 +5,7 @@ category: omen
 seasons: [Spring, Summer, Autumn]
 years: [30, 89]
 trigger: random
-chance: 0.08
+chance: 0.065                # v55 (was 0.08)
 once: false
 effects: {loyalty: 3}                                    # DRAFT: the Illyrian townspeople take it as a blessing
 scribe_hint: A great harmless snake lies coiled on the temple steps in the morning sun; old women bring it milk.

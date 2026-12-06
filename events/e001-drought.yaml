@@ -8,8 +8,8 @@ trigger: "wind == S"     # Auster, the hot south wind
 chance: 0.40
 once: false
 effects:
-  grain: -2               # DRAFT: the summer harvest fails by half
-  loyalty: -3
+  grain: -2.5               # DRAFT: the summer harvest fails by half
+  loyalty: -4                # v55 (was grain -2, loyalty -3)
 scribe_hint: Dust on the terraces, the spring above the town a trickle; people queue at the cisterns.
 historical_note: >-
   Roman towns kept grain in public storehouses (horrea) against bad years; in

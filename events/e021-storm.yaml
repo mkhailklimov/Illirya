@@ -5,7 +5,7 @@ category: nature
 seasons: [Autumn, Winter, Spring]
 years: [30, 89]
 trigger: "ships >= 1"
-chance: 0.10
+chance: 0.115                # v55 (was 0.10)
 once: false
 effects: {}
 choice:
