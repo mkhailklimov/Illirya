@@ -7,3 +7,4 @@ __pycache__/
 
 # play.py save file (the run logs in rules/playtest-runs/ are kept)
 rules/playtest-runs/save.json
+tg/dist/
