@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 IMG = ROOT / "web" / "img"
 FONTS = ROOT / "design" / "source" / "fonts"
 OUT = ROOT / "tg" / "media"
-DESK = Path.home() / "Desktop" / "illyria-telegram"
+DESK = Path.home() / "OneDrive" / "Рабочий стол" / "illyria-telegram"  # the real Desktop on this PC
 
 NIGHT, GOLD, PALE, MUTE = (15, 20, 48), (226, 189, 102), (246, 227, 161), (185, 169, 143)
 TITLE = ImageFont.truetype(str(FONTS / "caesar-dressing.ttf"), 62)

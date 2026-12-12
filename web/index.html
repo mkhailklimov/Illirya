@@ -424,15 +424,15 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
 .throw .lane3 .ct { font-size: 14px; color: var(--gold-pale); } .throw .lane3 .sub { font-size: 12.5px; color: var(--mute); }
 .throw .phase-t { font: 400 22px/1.1 var(--f-display); color: var(--gold); text-align: center; margin: 4px 0 0; }
 .throw .phase-s { font-size: 13.5px; color: var(--mute); text-align: center; margin: 0; }
-.throw .dice3.n1 { grid-template-columns: minmax(0, 220px); justify-content: center; }
-.throw .dice3.n2 { grid-template-columns: repeat(2, minmax(0, 220px)); justify-content: center; }
-.throw .dice3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-@media (max-width: 600px) { .throw .dice3 { grid-template-columns: minmax(0, 1fr); } }
-.throw .one { display: grid; justify-items: center; gap: 4px; text-align: center; border: 1px solid var(--faint); border-radius: 14px; padding: 10px; }
-.throw .one .die { width: min(170px, 44vw); } .throw .one .die svg { width: 100%; height: auto; display: block; }
+.throw .dice3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.throw .dice3.n1 { grid-template-columns: minmax(0, 150px); justify-content: center; }
+.throw .dice3.n2 { grid-template-columns: repeat(2, minmax(0, 150px)); justify-content: center; }
+.throw .dice3.n1 .one, .throw .dice3.n2 .one { min-width: 0; }   /* three dice side by side, also on a phone */
+.throw .one { display: grid; justify-items: center; gap: 4px; text-align: center; border: 1px solid var(--faint); border-radius: 14px; padding: 8px 4px; min-width: 0; }
+.throw .one .die { width: min(113px, 26vw); } .throw .one .die svg { width: 100%; height: auto; display: block; }
 .throw .one.spin .die svg { animation: tumble .12s linear infinite; }
 .throw .one .ct { font-size: 14px; color: var(--gold-pale); } .throw .one .sub { font-size: 12.5px; color: var(--mute); }
-.throw .tier { font: 400 24px var(--f-display); min-height: 1.2em; }
+.throw .tier { font: 400 clamp(17px, 4.6vw, 24px) var(--f-display); min-height: 1.2em; }
 .tier.disaster { color: #ff7a7a; } .tier.setback { color: #ffb36b; } .tier.success { color: #9fdcae; } .tier.triumph { color: #fff4c8; text-shadow: 0 0 14px rgba(246,227,161,.8); }
 .corner.die .trio { display: flex; gap: 2px; } .corner.die .trio svg { width: 28px; height: 28px; }
 /* rules v4 */
@@ -1095,12 +1095,12 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
       return galleySVG(x, y - 10, 1.35, x2 >= x ? 1 : -1, c.ship); }).join("");
     const atSea = new Set(s.convoys.map((c) => c.ship)), home = E.fleetNames(s).filter((n) => !atSea.has(n));
     const moored = home.slice(0, 4).map((n, k) => galleySVG(ax - 30 - k * 40, ay + 58 + (k % 2) * 22, .7, -1, "")).join("");
-    const lbl = (lon, lat, text, size, rot = 0, op = .35, fam = "Marcellus") => { const [x, y] = P(lon, lat); return `<text x="${x}" y="${y}" font-family="${fam}" font-size="${size}" letter-spacing="${size / 3}" fill="rgba(246,227,161,${op})" ${rot ? `transform="rotate(${rot} ${x} ${y})"` : ""}>${text}</text>`; };
+    const lbl = (lon, lat, text, size, rot = 0, op = .35, fam = "Marcellus", mid = false) => { const [x, y] = P(lon, lat); return `<text x="${x}" y="${y}"${mid ? ' text-anchor="middle"' : ""} font-family="${fam}" font-size="${size}" letter-spacing="${size / 3}" fill="rgba(246,227,161,${op})" ${rot ? `transform="rotate(${rot} ${x} ${y})"` : ""}>${text}</text>`; };
     $("sheet-sea").innerHTML = `<div class="mapwrap"><svg viewBox="0 0 ${M.w} ${M.h}" role="img" aria-label="Map of the Adriatic with Acruvium and the trading towns">
       <defs><radialGradient id="seag" cx=".55" cy=".55" r=".8"><stop offset="0" stop-color="#174468"/><stop offset="1" stop-color="#0b2440"/></radialGradient></defs>
       <rect width="${M.w}" height="${M.h}" fill="url(#seag)"/>
       <path d="${M.land}" fill="#2f2450" stroke="#e2bd66" stroke-width="1" stroke-linejoin="round"/>
-      ${lbl(13.6, 42.55, "MARE HADRIATICVM", 24, -38, .28, "Caesar Dressing, Marcellus")}${lbl(16.9, 44.9, "DALMATIA", 22)}${lbl(13.1, 41.6, "ITALIA", 22)}${lbl(19.6, 42.2, "MOESIA", 14, 0, .25)}
+      ${lbl(15.0, 43.0, "MARE HADRIATICVM", 24, 52, .28, "Caesar Dressing, Marcellus", true)}${lbl(16.9, 44.9, "DALMATIA", 22)}${lbl(13.1, 41.6, "ITALIA", 22)}${lbl(19.6, 42.2, "MOESIA", 14, 0, .25)}
       ${routes}${towns}
       ${townMark(ax, ay, 1.45, true)}
       <text x="${ax + 20}" y="${ay + 6}" font-family="Caesar Dressing, Marcellus" font-size="20" fill="#e2bd66">ACRVVIVM</text>
