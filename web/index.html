@@ -152,6 +152,18 @@ header { display: flex; flex-wrap: wrap; align-items: center; justify-content: s
 .card.flip.active { transform: rotateY(180deg) scale(1.05); }
 .cards.deciding .card:not(.active) .face { filter: brightness(.32) saturate(.4); transition: filter .3s; }   /* on the face, not the card: opacity or a filter on the card breaks the 3D flip */
 #decide { border-color: var(--gold); box-shadow: 0 0 30px rgba(246,227,161,.18); }
+/* v59: on a phone the cards not in play shrink to a strip, so the glowing card and the decision stay close together */
+@media (max-width: 600px) {
+  .cards { gap: 8px; }
+  .cards .card:not(.next):not(.active) { min-height: 92px; }
+  .cards .card:not(.next):not(.active) .art, .cards .card:not(.next):not(.active) .back em { display: none; }
+  .cards .card:not(.next):not(.active) .face { grid-template-rows: auto 1fr auto; }
+  .cards .card:not(.next):not(.active) .body { padding: 4px 10px; } .cards .card:not(.next):not(.active) .title { font-size: 16px; }
+  .cards .card:not(.next):not(.active) .eff { min-height: 0; padding: 4px 10px; font-size: 12.5px; }
+}
+.fresh-ring { animation: freshring 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes freshring { 0%, 100% { opacity: .35; transform: scale(.85); } 50% { opacity: 1; transform: scale(1.1); } }
+.instead .signs { margin: 4px 0 0; }
 .card .face { transform: rotateY(180deg); background: var(--wine); display: grid; grid-template-rows: auto auto 1fr auto; }
 .card .art { height: 216px; border-bottom: 1px solid var(--line); }
 .card .art.pic { background: #070604 !important; }
@@ -372,6 +384,18 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
 .num.tribute:hover .v { color: #fff4c8; } .num.tribute.short .v { color: var(--bad); }
 .drag { cursor: grab; touch-action: none; } .drag:active { cursor: grabbing; } .drag:hover .hl, .drag:focus-visible .hl { stroke: #fff4c8; stroke-width: 2.5; }
 .drag:focus { outline: none; }
+/* v59: finger deployment: the block picked up, and the best places for it lit in gold (a bad place in red) */
+#warmap .drag .hit { pointer-events: all; }
+.drag.sel .hl, .drag.lifted .hl { stroke: #fff4c8; stroke-width: 3.5; filter: drop-shadow(0 0 6px rgba(255, 230, 150, .95)); }
+.spot rect { fill: rgba(255, 214, 90, .28); stroke: #b8860b; stroke-width: 2.2; stroke-dasharray: 7 4; animation: spotglow 1.2s ease-in-out infinite; }
+.spot text { fill: #5a3a00; stroke: #fff4d6; stroke-width: 3; paint-order: stroke; pointer-events: none; }
+.spot.bad rect { fill: rgba(200, 40, 40, .16); stroke: #a02020; animation: none; } .spot.bad text { fill: #7a1010; }
+@keyframes spotglow { 0%, 100% { fill-opacity: .55; } 50% { fill-opacity: 1; } }
+.spots-list { margin: 0; padding-left: 18px; font-size: 13.5px; color: #f6e3a1; } .spots-list b { font-weight: 400; color: #fff4c8; } .spots-list .bad { color: #ff9b9b; }
+.drag-hint { margin: 0; font-size: 14px; color: var(--gold-pale); } .drag-hint b { font-weight: 400; color: #fff4c8; }
+/* v59: the call to the village militia, impossible to miss */
+.muster { display: grid; gap: 8px; border: 2px solid var(--gold); border-radius: 12px; padding: 10px 12px; background: rgba(226, 189, 102, .12); animation: beckon 1.6s ease-in-out infinite; --glow: 255, 196, 64; }
+.muster .btn { justify-self: start; }
 .mor { display: grid; grid-template-columns: 34px 1fr; gap: 3px 6px; align-items: center; width: 100%; font-size: 11.5px; color: var(--mute); }
 .mor i { display: block; height: 7px; border-radius: 4px; background: var(--faint); overflow: hidden; } .mor i b { display: block; height: 100%; }
 .mor .us b { background: #6fbf87; } .mor .them b { background: #e05252; }
@@ -394,7 +418,7 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
 .war-total { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .war-total .pc { font: 400 34px var(--f-label); color: var(--gold-pale); }
 .lanes-odds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; font-size: 13px; color: var(--mute); }
-@media (max-width: 600px) { .lanes-odds { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .lanes-odds { gap: 4px; font-size: 12px; } .lanes-odds > div { padding: 4px 5px; } .lanes-odds .vs { font-size: 14px !important; } }
 .lanes-odds > div { border: 1px solid var(--faint); border-radius: 10px; padding: 6px 8px; }
 .lanes-odds b { color: var(--gold-pale); font: 400 18px var(--f-label); }
 .verdict-war { font: 400 34px var(--f-display); text-align: center; } .verdict-war.won { color: #9fdcae; } .verdict-war.lost { color: #ff7a7a; }
@@ -429,10 +453,24 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
 .throw .dice3.n2 { grid-template-columns: repeat(2, minmax(0, 150px)); justify-content: center; }
 .throw .dice3.n1 .one, .throw .dice3.n2 .one { min-width: 0; }   /* three dice side by side, also on a phone */
 .throw .one { display: grid; justify-items: center; gap: 4px; text-align: center; border: 1px solid var(--faint); border-radius: 14px; padding: 8px 4px; min-width: 0; }
-.throw .one .die { width: min(113px, 26vw); } .throw .one .die svg { width: 100%; height: auto; display: block; }
+.throw .one .die { width: min(96px, 22vw); } .throw .one .die svg { width: 100%; height: auto; display: block; }
 .throw .one.spin .die svg { animation: tumble .12s linear infinite; }
 .throw .one .ct { font-size: 14px; color: var(--gold-pale); } .throw .one .sub { font-size: 12.5px; color: var(--mute); }
 .throw .tier { font: 400 clamp(17px, 4.6vw, 24px) var(--f-display); min-height: 1.2em; }
+/* v59: the three dice and their verdicts on one phone screen, with no scrolling */
+@media (max-width: 600px), (max-height: 760px) {
+  .veil:has(.throw) { padding: 8px; }
+  .dialog.throw { padding: 12px 10px; gap: 6px; max-height: calc(100% - 8px); }
+  .dialog.throw h2 { font-size: 22px; }
+  .throw .dice3 { gap: 5px; } .throw .one { padding: 5px 3px; gap: 2px; border-radius: 10px; }
+  .throw .one .die { width: min(76px, 19vw); }
+  .throw .one .ct { font-size: 12.5px; line-height: 1.2; } .throw .one .sub, .throw .lane3 .sub { font-size: 11px; line-height: 1.25; }
+  .throw .lanes3 { gap: 5px; } .throw .lane3 { padding: 4px; gap: 2px; border-radius: 10px; } .throw .lane3 .ct { font-size: 12.5px; }
+  .throw .phase-t { font-size: 18px; } .throw .phase-s { font-size: 12px; }
+  .throw .tier { font-size: 16px; min-height: 1.1em; }
+  .throw .bsum { font-size: 12px; padding: 5px 8px; } .throw .verdict-war { font-size: 26px; }
+  .throw .row { margin-top: 0; } .throw .btn { padding-top: 9px; padding-bottom: 9px; }
+}
 .tier.disaster { color: #ff7a7a; } .tier.setback { color: #ffb36b; } .tier.success { color: #9fdcae; } .tier.triumph { color: #fff4c8; text-shadow: 0 0 14px rgba(246,227,161,.8); }
 .corner.die .trio { display: flex; gap: 2px; } .corner.die .trio svg { width: 28px; height: 28px; }
 /* rules v4 */
@@ -492,7 +530,7 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
   </div>
   <div class="stage" id="stage"></div>
   <footer>
-    <span>Phase 0 playtest · rules v19 · all numbers DRAFT</span>
+    <span>Phase 0 playtest · rules v19 · page v59 · all numbers DRAFT</span>
     <span class="opts" id="opts"></span>
   </footer>
 </div>
@@ -1078,6 +1116,7 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
       fill="${lit ? "#e2bd66" : "#2c0819"}" stroke="${lit ? "#2c0819" : "#e2bd66"}" stroke-width="1.6" stroke-linejoin="round"/>
       <path d="M-3,9V4a3,3 0 0 1 6,0v5" fill="${lit ? "#2c0819" : "#e2bd66"}" opacity=".9"/></g>`;
   }
+  let freshConvoy = null, sailed = null;   // v59: the ship sent this season, shown on the sea map
   function seaView() {
     const [ax, ay] = P(...ACRV);
     const routes = E.TOWNS.map((t) => { const pts = routePts(t), mid = along(pts, .55);
@@ -1092,7 +1131,8 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
     const convoys = s.convoys.map((c) => { const t = E.TOWN[c.town], span = Math.max(1, c.arrive - c.out);
       const phase = (s.turn - c.out) / span, out = phase < .5, g = out ? .5 + phase * .7 : .95 - phase * .5;   // out on the way there, then homeward
       const pts = routePts(t), [x, y] = along(pts, g), [x2] = along(pts, Math.max(0, Math.min(1, g + (out ? .03 : -.03))));
-      return galleySVG(x, y - 10, 1.35, x2 >= x ? 1 : -1, c.ship); }).join("");
+      const fresh = freshConvoy === c.ship;   // v59: the ship just sent glows, with her course
+      return (fresh ? `<circle class="fresh-ring" cx="${x.toFixed(1)}" cy="${(y - 12).toFixed(1)}" r="34" fill="none" stroke="#fff4c8" stroke-width="3"/><text x="${x.toFixed(1)}" y="${(y + 40).toFixed(1)}" text-anchor="middle" font-family="Marcellus" font-size="17" fill="#fff4c8" stroke="#0b2440" stroke-width="4" paint-order="stroke">${esc(c.ship)} → ${esc(t.name)}</text>` : "") + galleySVG(x, y - 10, 1.35, x2 >= x ? 1 : -1, c.ship); }).join("");
     const atSea = new Set(s.convoys.map((c) => c.ship)), home = E.fleetNames(s).filter((n) => !atSea.has(n));
     const moored = home.slice(0, 4).map((n, k) => galleySVG(ax - 30 - k * 40, ay + 58 + (k % 2) * 22, .7, -1, "")).join("");
     const lbl = (lon, lat, text, size, rot = 0, op = .35, fam = "Marcellus", mid = false) => { const [x, y] = P(lon, lat); return `<text x="${x}" y="${y}"${mid ? ' text-anchor="middle"' : ""} font-family="${fam}" font-size="${size}" letter-spacing="${size / 3}" fill="rgba(246,227,161,${op})" ${rot ? `transform="rotate(${rot} ${x} ${y})"` : ""}>${text}</text>`; };
@@ -1261,7 +1301,7 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
       const txt = f ? (f === "won" ? "they broke" : "our line broke") : l.empty ? "no enemy" : "";
       const col = f === "won" ? "#3d6b2a" : f ? BM.red : BM.ink2;
       return txt ? `<g transform="translate(${[150, 450, 750][i]},62)"><rect x="-60" y="-12" width="120" height="22" fill="${BM.paper}" stroke="${col}" stroke-width="1.4"/><text y="4" text-anchor="middle" font-family="Marcellus" font-size="12.5" fill="${col}">${txt}</text></g>` : ""; }).join("");
-    const units = plan.units.map((u) => `<g class="${opts.drag ? "drag" : ""}" data-u="${esc(u.id)}" transform="translate(${u.x.toFixed(0)},${u.y.toFixed(0)})" ${opts.drag ? `tabindex="0" role="button" aria-label="${esc(unitTitle(u, plan))}: drag to place"` : ""}>${unitShape(u)}<text y="24" text-anchor="middle" font-family="Marcellus" font-size="10.5" fill="${BM.ink}" stroke="${BM.sand}" stroke-width="2.6" paint-order="stroke">${esc(unitShort(u, plan))}</text></g>`).join("");
+    const units = plan.units.map((u) => `<g class="${opts.drag ? "drag" : ""}${opts.sel === u.id ? " sel" : ""}" data-u="${esc(u.id)}" transform="translate(${u.x.toFixed(0)},${u.y.toFixed(0)})${opts.big ? ` scale(${UNIT_BIG})` : ""}" ${opts.drag ? `tabindex="0" role="button" aria-label="${esc(unitTitle(u, plan))}: drag to place"` : ""}>${opts.drag ? `<rect class="hit" x="-56" y="-26" width="112" height="60" fill="transparent"/>` : ""}${unitShape(u)}<text y="24" text-anchor="middle" font-family="Marcellus" font-size="10.5" fill="${BM.ink}" stroke="${BM.sand}" stroke-width="2.6" paint-order="stroke">${esc(unitShort(u, plan))}</text></g>`).join("");
     const [season, year] = E.seasonOf(opts.turn || s.turn);
     // the title box, the legend, the flank names and the scale, as on a campaign map
     const head = `<rect x="0" y="-74" width="900" height="74" fill="${BM.paper}"/>
@@ -1281,11 +1321,45 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
       ${divs.map((d) => `<text x="${d.x}" y="484" text-anchor="middle" font-family="Marcellus" font-style="italic" font-size="11" fill="${BM.ink2}">${DIVIDE[d.kind]}</text>`).join("")}
       <g transform="translate(16,478)" font-family="Marcellus" font-size="9" fill="${BM.ink}">${[0, 1, 2, 3].map((k) => `<rect x="${k * 14}" y="0" width="14" height="4" fill="${k % 2 ? BM.paper : BM.ink}" stroke="${BM.ink}" stroke-width=".6"/>`).join("")}<text x="0" y="14">0</text><text x="56" y="14" text-anchor="middle">500 passus</text></g>
       <g transform="translate(878,480)"><path d="M0,-12L5,6L0,2L-5,6Z" fill="${BM.ink}"/><text y="-15" text-anchor="middle" font-family="Marcellus" font-size="10" fill="${BM.ink}">N</text></g>`;
-    return `<svg viewBox="0 -74 900 574" role="img" aria-label="Battle map: ${esc(enemy.name)} ${esc(enemy.where)}, the flanks parted by ${divs.map((d) => DIVIDE[d.kind]).join(" and ")}">
-      ${terrainSVG(enemy, rnd)}${groundSVG(enemy, rnd)}${divs.map((d) => dividerSVG(d, rnd)).join("")}${zones}${crowd}${badges}${units}
+    return `<svg viewBox="${opts.big ? "0 84 900 416" : "0 -74 900 574"}" role="img" aria-label="Battle map: ${esc(enemy.name)} ${esc(enemy.where)}, the flanks parted by ${divs.map((d) => DIVIDE[d.kind]).join(" and ")}">
+      ${terrainSVG(enemy, rnd)}${groundSVG(enemy, rnd)}${divs.map((d) => dividerSVG(d, rnd)).join("")}${zones}${crowd}${badges}<g id="spots">${opts.spots || ""}</g>${units}
       <rect x="0" y="0" width="900" height="460" fill="none" stroke="${BM.ink}" stroke-width="1.4"/>${head}${foot}
       <rect x="1" y="-73" width="898" height="572" fill="none" stroke="${BM.ink}" stroke-width="2"/></svg>`;
   }
+  /** v59: where a block does best on this field, as lit places on the map: [{x, y, w, h, label, bad}] in map units.
+   *  Cohorts: behind a brook, among rocks, on the hill, or against their main strength. Slingers and archers: the hill, the walls,
+   *  or behind a cohort; never alone, never in a wood. Horsemen: the flanks (not over rocks) or by the standard. Engines: behind the thickest crowd. */
+  function goodSpots(enemy, plan, u) {
+    if (!u) return [];
+    const LX = [[90, 300], [300, 600], [600, 810]], band = { front: [258, 300], line: [300, 362], walls: [362, 388], second: [392, 452] };
+    const has = (i, k) => (enemy.features || []).some((f) => f.lane === i && f.kind === k);
+    const foe = [0, 1, 2].map((i) => Math.round(enemy.men * enemy.share[i])), big = foe.indexOf(Math.max(...foe));
+    const R = (i, b, label, bad) => ({ x: LX[i][0] + 6, y: band[b][0] + 2, w: LX[i][1] - LX[i][0] - 12, h: band[b][1] - band[b][0] - 4, label, bad: !!bad });
+    const shielded = (i) => plan.units.some((v) => v !== u && ["cohort", "ally"].includes(v.type) && E.laneAt(v.x) === i && v.y < 388);
+    const out = [];
+    if (u.type === "cohort" || u.type === "ally") {
+      [0, 1, 2].forEach((i) => { if (foe[i] < 5) return;
+        const why = [has(i, "brook") ? "behind the brook: their charge −2" : "", has(i, "rocks") ? "the rocks break them: −1" : "", has(i, "hill") ? "we hold the hill: +1" : ""].filter(Boolean);
+        if (why.length) out.push(R(i, "line", why.join(" · "))); });
+      if (!out.some((p) => p.x === LX[big][0] + 6)) out.push(R(big, "line", `their main strength: ${foe[big]} men`));
+    } else if (["sling", "archer", "militia_sling", "militia_archer"].includes(u.type)) {
+      [0, 1, 2].forEach((i) => { if (foe[i] < 5) return;
+        if (has(i, "forest")) return out.push(R(i, "front", "a wood: stones and arrows lose half", true));
+        if (enemy.walled) out.push(R(i, "walls", "on the walls: safe, and +25%"));
+        if (has(i, "hill")) out.push({ ...R(i, "second", shielded(i) ? "the hill: they shoot further, +25%" : "the hill, +25%: but put a cohort in front"), bad: false });
+        else if (shielded(i)) out.push(R(i, "front", "behind our cohort"));
+        else if (!enemy.walled) out.push(R(i, "front", "no cohort here: they would be cut down", true)); });
+    } else if (u.type === "horse") {
+      if (!has(0, "rocks") && foe[0] >= 5) out.push({ x: 4, y: 302, w: 82, h: 58, label: "flank: +2" });
+      if (!has(2, "rocks") && foe[2] >= 5) out.push({ x: 814, y: 302, w: 82, h: 58, label: "flank: +2" });
+      out.push({ x: 330, y: 404, w: 240, h: 48, label: "guard you by the standard" });
+    } else out.push(R(big, "second", "behind their thickest crowd"));
+    return out;
+  }
+  const UNIT_BIG = 1.45;
+  const spotWhere = (p) => p.x < 90 ? "left flank" : p.x >= 810 ? "right flank" : `${["left", "centre", "right"][E.laneAt(p.x + p.w / 2)]}, ${p.y >= 392 ? "second line" : p.y >= 362 ? "on the walls" : p.y >= 300 ? "the line" : "front"}`;   // v59: on a phone the deployment map drops its title and legend, and the blocks are drawn bigger for a finger
+  const spotsSVG = (list, big) => list.map((p) => `<g class="spot${p.bad ? " bad" : ""}"><rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="9"/>
+    ${big ? "" : `<text x="${p.x + p.w / 2}" y="${p.y + Math.min(p.h - 6, 15)}" text-anchor="middle" font-family="Marcellus" font-size="${p.w < 100 ? 9.5 : 12}">${esc(p.label)}</text>`}</g>`).join("");
   const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"].map((r) => "Cohort " + r);
   function armyHTML() {
     const t = E.troopsOf(s), k = s.kit || {}, xp = s.army_xp || 0, m = s.morale || 0;
@@ -1332,6 +1406,13 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
       showTab("war");
       gong();
       if (enemy.kind !== "march") await advisorSpeaks(enemy.who, `To arms: ${enemy.name}`, `“Governor! ${esc(enemy.say)} About ${enemy.men} men, ${esc(enemy.where)}.”`, "", "To the battlefield");
+      // v59: the call to the village militia is asked outright, not left as a small button to scroll past
+      const bonusM = Math.floor(s.loyalty / 20), musterPct = 5 * (1 + Math.max(0, 19 - Math.max(2, 8 - bonusM) + 1));
+      if (enemy.home && !(s.militia || {}).called && s.treasury >= 80) {
+        const pick = await ui.choose("Call the village militia?", `Riders can raise the fishermen of the gulf as slingers and the shepherds as bowmen, 35 to 70 men, before ${enemy.name.replace(/^./, (m) => m.toLowerCase())} arrive. They fight in your order of battle.`,
+          [{ label: "Send riders to the villages", sub: `80 denarii, loyalty −1 · they come on d20 + ${bonusM} (loyalty) ≥ 8: about ${musterPct}%` }, { label: "Fight without them", sub: "the garrison alone" }], "general");
+        if (pick === 0) { const r = E.muster(s); clatter(); toast(r.came ? `The villages come: ${r.slingers} slingers and ${r.archers} bowmen (d20: ${r.r} + ${r.bonus})` : `Nobody comes in time (d20: ${r.r} + ${r.bonus})`); }
+      }
       const draw = () => {
         const odds = E.battleOdds(s, enemy, E.defaultPlan(s, enemy, enemy.who), enemy.who), a = E.ADVISORS[enemy.who];
         const m = s.militia || {}, allies = m.allies || [];
@@ -1339,7 +1420,7 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
           <h2 style="margin:0">${esc(enemy.name)}, ${esc(enemy.where)}</h2><p class="vs" style="margin:0">${enemy.men} <span style="color:var(--mute);font-size:15px">against</span> ${Math.trunc(s.army)}${E.troopsOf(s).slingers + E.troopsOf(s).archers ? ` + ${E.troopsOf(s).slingers + E.troopsOf(s).archers}` : ""}</p>
           ${allies.length ? `<p style="margin:0;color:#9fdcae">Our allies answer the call: ${allies.map((x) => `${x.men} warriors of the ${esc(x.name)}`).join(", ")}.</p>` : ""}
           ${m.called ? `<p style="margin:0">${m.slingers || m.archers ? `<span style="color:#9fdcae">The villages come: ${m.slingers} slingers from the fishing villages of the gulf and ${m.archers} bowmen from the shepherds' hamlets.</span>` : `<span style="color:#ff9b9b">The riders come back alone: the villages did not come in time.</span>`}</p>`
-            : enemy.home ? `<button class="btn quiet small" type="button" id="w-muster" ${s.treasury < 80 ? "disabled" : ""}>Send riders to the villages for slingers and bowmen · 80 denarii, loyalty −1 · d20 + ${Math.floor(s.loyalty / 20)} (loyalty) needs 8</button>` : ""}
+            : enemy.home ? `<div class="muster"><b style="font-weight:400;color:var(--gold-pale)">Call the village militia: slingers from the gulf, bowmen from the hamlets</b><span class="sum">80 denarii, loyalty −1 · they come on d20 + ${bonusM} (loyalty) ≥ 8, about ${musterPct}%</span><button class="btn small" type="button" id="w-muster" ${s.treasury < 80 ? "disabled" : ""}>Send riders to the villages</button></div>` : ""}
           <div class="chips">${enemy.walled ? `<span class="chip up">The walls count</span>` : E.canShut(enemy) ? `<span class="chip down">No walls out there</span>` : ""}${enemy.foretold ? `<span class="chip up">Foretold, +1</span>` : ""}</div>
           <div class="war-ways"><button type="button" id="w-send"><b>Send ${esc(a.name)}</b></button>
             <button type="button" id="w-self"><b>Lead them yourself</b><span class="sum">Glory, +3. <span style="color:#ff9b9b">If you lose, you die.</span></span></button>
@@ -1352,12 +1433,14 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
       $("sheet-war").scrollIntoView({ behavior: reduce() ? "auto" : "smooth", block: "start" });
       return new Promise((res) => { $("sheet-war").addEventListener("click", function h(e) { const b = e.target.closest("#w-send, #w-self, #w-gates"); if (!b) return; $("sheet-war").removeEventListener("click", h); res(b.id === "w-self" ? "self" : b.id === "w-gates" ? "gates" : enemy.who); }); });
     },
-    async battlePlan(enemy, plan, oddsFn) {
+    async battlePlan(enemy, plan, oddsFn, lead = "self") {
       plan = JSON.parse(JSON.stringify(plan));
       const advised = JSON.parse(JSON.stringify(plan));
       // v15: Antistius says how he would deploy; you take his plan or start from the marching column
       const ask = async () => { modal(adviceHTML(enemy, advised)); const yes = await waitPick($("veil")); unmodal(); return yes === 1; };
-      if (!(await ask())) marchOrder(plan);
+      // v59: when an advisor leads, his deployment is on the map and you may still move any block; leading yourself, you choose
+      if (lead === "self" && !(await ask())) marchOrder(plan);
+      let sel = null;   // the block picked up with a tap: the next tap on the field puts it there
       const ROWS = { front: 272, line: 330, second: 410, walls: 375 };
       return new Promise((done) => {
         const draw = () => {
@@ -1373,27 +1456,42 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
             return `<div class="unit"><span>${esc(unitTitle(u, plan))}</span><span class="seg">${opts.map(([v, t]) => `<button type="button" data-id="${esc(u.id)}" data-lane="${v}" aria-pressed="${cur === v}">${t}</button>`).join("")}</span>
               <span class="seg">${rowsOpts.map(([v, t]) => `<button type="button" data-id="${esc(u.id)}" data-row="${v}" aria-pressed="${rowOf(u) === v}">${t}</button>`).join("")}</span></div>`;
           }).join("");
-          $("sheet-war").innerHTML = `<p class="eyebrow" style="margin:0">Your order of battle · ${esc(enemy.name)} ${esc(enemy.where)} · drag the blocks</p>
-            <div class="mapwrap" id="warmap">${warSVG(enemy, odds, plan, { drag: true })}</div>
+          const selU = plan.units.find((x) => x.id === sel);
+          $("sheet-war").innerHTML = `<p class="eyebrow" style="margin:0">${lead === "self" ? "Your order of battle" : `${esc(E.ADVISORS[lead].name)}'s order of battle`} · ${esc(enemy.name)} ${esc(enemy.where)}</p>
+            <p class="drag-hint">${selU ? `<b>${esc(unitTitle(selU, plan))}</b>: tap a lit place to send them there, or tap the block again to let go.` : "Drag a block with your finger, or tap it and then tap the field. The best places for it light up in gold."}</p>
+            <div class="mapwrap" id="warmap">${warSVG(enemy, odds, plan, { drag: true, sel, big: narrow(), spots: spotsSVG(goodSpots(enemy, plan, selU), narrow()) })}</div>
+            ${selU ? `<ul class="spots-list">${goodSpots(enemy, plan, selU).map((q) => `<li class="${q.bad ? "bad" : ""}"><b>${esc(spotWhere(q))}</b>: ${esc(q.label)}</li>`).join("")}</ul>` : ""}
             ${odds.lanes.some((l) => l.exposed) ? `<p class="exposed" style="margin:0;color:var(--bad)">Slingers or archers ${odds.lanes.filter((l) => l.exposed).map((l) => `on the ${l.lane}`).join(" and ")} have no shields in front of them: they will be cut down.</p>` : ""}
             <div class="lanes-odds">${odds.lanes.map((l) => `<div><b>${l.lane}</b> <span class="vs" style="font-size:17px">${l.men} : ${l.foe0}</span><div class="chips">${l.shooters ? `<span class="chip">${kIcon("army", 14)}${l.shooters} band${l.shooters > 1 ? "s" : ""}</span>` : ""}${l.engines ? `<span class="chip">${l.engines} engine${l.engines > 1 ? "s" : ""}</span>` : ""}${l.reserve ? `<span class="chip">second line</span>` : ""}${(l.ground || []).map((g) => `<span class="chip" title="${esc(E.GROUND_TEXT[g])}">${esc(g)}</span>`).join("")}</div></div>`).join("")}</div>
             <div class="row"><button class="btn quiet small" type="button" id="w-advice">Ask ${esc(E.ADVISORS.general.name)}</button></div>
             <details class="more"><summary>Place with buttons</summary><div class="units">${rows}</div></details>
             <details class="more"><summary>The rules of battle</summary>Three throws, one die for each lane: <b style="font-weight:400;color:var(--gold-pale)">1</b> our engines (${E.MACHINES_MAX} at most), slingers and archers; slingers hit a dense mass hardest, archers aim and do better against a scattered enemy; <b style="font-weight:400;color:var(--gold-pale)">2</b> their charge; <b style="font-weight:400;color:var(--gold-pale)">3</b> our counter-attack. Two lanes of three win the day. Slingers and archers must stand behind a cohort (or allies, or horsemen) in their lane, or on the walls. The second line steps in when the front wavers; horsemen on a flank strike that lane (+2), by the standard they guard you. ${enemy.walled ? "The walls count, and hold an empty lane." : enemy.home ? "An empty lane is held only by the farmers (−1)." : "On a march an empty lane is lost."}${odds.lanes.map((l) => l.empty ? "" : `<br>${esc(l.lane)}: ${l.parts.map(([t, v]) => `${esc(t)} ${v > 0 ? "+" : "−"}${Math.abs(v)}`).join(" · ")}`).join("")}</details>
             <div class="row"><button class="btn" type="button" id="w-go">Sound the trumpets</button></div>`;
-          // drag and drop on the map
+          // drag and drop on the map, by finger or mouse (v59: a bigger target, the best places lit, a tap to pick up and a tap to put down)
           const svg = $("warmap").querySelector("svg");
+          const at = (ev) => { const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); };
+          const put = (u, p) => {   // into a lit place if the finger is in one: it snaps into that band
+            const spot = goodSpots(enemy, plan, u).find((q) => !q.bad && p.x >= q.x - 12 && p.x <= q.x + q.w + 12 && p.y >= q.y - 14 && p.y <= q.y + q.h + 14);
+            u.x = Math.max(20, Math.min(880, spot ? Math.max(spot.x + 30, Math.min(spot.x + spot.w - 30, p.x)) : p.x));
+            u.y = Math.max(258, Math.min(448, spot ? spot.y + spot.h / 2 : p.y));
+          };
           $("warmap").querySelectorAll(".drag").forEach((g) => {
             const u = plan.units.find((x) => x.id === g.dataset.u);
             g.addEventListener("pointerdown", (e) => {
-              e.preventDefault(); g.setPointerCapture(e.pointerId);
-              const move = (ev) => { const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; const p = pt.matrixTransform(svg.getScreenCTM().inverse());
-                u.x = Math.max(20, Math.min(880, p.x)); u.y = Math.max(258, Math.min(448, p.y)); g.setAttribute("transform", `translate(${u.x.toFixed(0)},${u.y.toFixed(0)})`); };
-              const up = () => { g.removeEventListener("pointermove", move); g.removeEventListener("pointerup", up); draw(); };
-              g.addEventListener("pointermove", move); g.addEventListener("pointerup", up);
+              e.preventDefault(); e.stopPropagation(); g.setPointerCapture(e.pointerId);
+              const p0 = at(e); let moved = false;
+              $("spots").innerHTML = spotsSVG(goodSpots(enemy, plan, u), narrow()); g.classList.add("lifted");
+              const move = (ev) => { const p = at(ev); if (!moved && Math.hypot(p.x - p0.x, p.y - p0.y) < 8) return; moved = true;
+                u.x = Math.max(20, Math.min(880, p.x)); u.y = Math.max(258, Math.min(448, p.y - (ev.pointerType === "touch" ? 18 : 0))); g.setAttribute("transform", `translate(${u.x.toFixed(0)},${u.y.toFixed(0)})${narrow() ? ` scale(${UNIT_BIG})` : ""}`); };
+              const up = (ev) => { g.removeEventListener("pointermove", move); g.removeEventListener("pointerup", up); g.removeEventListener("pointercancel", up);
+                if (moved) { put(u, { x: u.x, y: u.y }); sel = null; } else sel = sel === u.id ? null : u.id;
+                draw(); };
+              g.addEventListener("pointermove", move); g.addEventListener("pointerup", up); g.addEventListener("pointercancel", up);
             });
+            g.addEventListener("click", (e) => e.stopPropagation());
             g.addEventListener("keydown", (e) => { const d = { ArrowLeft: [-30, 0], ArrowRight: [30, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] }[e.key]; if (!d) return; e.preventDefault(); u.x = Math.max(20, Math.min(880, u.x + d[0])); u.y = Math.max(258, Math.min(448, u.y + d[1])); draw(); const again = $("warmap").querySelector(`[data-u="${CSS.escape(u.id)}"]`); if (again) again.focus(); });
           });
+          svg.addEventListener("click", (e) => { const u = plan.units.find((x) => x.id === sel); if (!u) return; const p = at(e); if (p.y < 240) return; put(u, p); sel = null; draw(); });
           $("sheet-war").querySelectorAll("[data-lane]").forEach((b) => (b.onclick = () => { const u = plan.units.find((x) => x.id === b.dataset.id), v = b.dataset.lane;
             if (u.type === "horse") { Object.assign(u, v === "flank-left" ? { x: 40, y: 330 } : v === "flank-right" ? { x: 860, y: 330 } : v === "guard" ? { x: 560, y: 432 } : { x: 700, y: 432 }); }
             else u.x = { left: 150, centre: 450, right: 750 }[v] + (plan.units.filter((x) => x !== u && x.type === u.type && E.laneAt(x.x) === E.laneAt({ left: 150, centre: 450, right: 750 }[v])).length % 3 - 1) * 70;
@@ -1800,12 +1898,20 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
           say("The scribe is writing…", true); $("owngo").disabled = true;
           const r = await askScribe(text, `The card in front of the governor: "${c.title}" (${E.DECK_LABEL[c.deck]}). ${String(c.scribe_hint || "").replace(/\s+/g, " ")}`);
           $("owngo").disabled = false;
-          if (!r.orders.length) { say(r.reply); return; }
+          // v59: the scribe never only says no: when an order cannot be given, he says why and offers what can be done instead
+          const orderBtn = (o, k, label) => `<button class="prop" type="button" data-own="${k}" style="margin-top:8px"><span class="who" style="grid-column:1/-1">${esc(label)}</span><span class="what" style="grid-column:1/-1">${orderIcon(o, 30)}<span>${esc(E.describe(s, o))} <small>· ${esc(costText(o))}</small></span></span>${checkHTML(E.checkFor(s, c, { kind: "order", order: o }))}</button>`;
+          const offer = (head, list) => {
+            const picks = list.filter((p) => p.order);
+            $("ownans").innerHTML = `<div class="bubble">${esc(head)}</div>${list.length ? `<div class="instead"><p class="eyebrow" style="margin:8px 0 0">Instead, Governor</p><ul class="signs">${list.map((p) => `<li>${esc(p.say)}</li>`).join("")}</ul></div>` : ""}`
+              + picks.map((p, k) => orderBtn(p.order, k, k ? "Or give this order" : "Give this order instead")).join("");
+            $("ownans").querySelectorAll("[data-own]").forEach((b) => (b.onclick = () => res({ kind: "order", order: picks[+b.dataset.own].order })));
+            $("ownans").scrollIntoView({ behavior: reduce() ? "auto" : "smooth", block: "nearest" });
+          };
+          if (!r.orders.length) { offer(r.reply, E.suggestions(s).filter((p) => !E.canDo(s, p.order)).slice(0, 3).map((p) => ({ say: p.say, order: p.order }))); return; }
           const o = r.orders[0], problem = E.canDo(s, o);
-          if (problem) { say(`${r.reply}\n\nBut it cannot be done: ${problem}`); return; }
-          const ch = E.checkFor(s, c, { kind: "order", order: o });
-          $("ownans").innerHTML = `<div class="bubble">${esc(r.reply)}</div><button class="prop" type="button" id="owncommit" style="margin-top:8px"><span class="who" style="grid-column:1/-1">Give this order</span><span class="what" style="grid-column:1/-1">${orderIcon(o, 30)}<span>${esc(E.describe(s, o))} <small>· ${esc(costText(o))}</small></span></span>${checkHTML(ch)}</button>`;
-          $("owncommit").onclick = () => res({ kind: "order", order: o });
+          if (problem) { offer(`${r.reply === "As you command, Governor." ? "" : r.reply + "\n\n"}“${E.describe(s, o)}” cannot be done now: ${problem}`, E.insteadOf(s, o)); return; }
+          $("ownans").innerHTML = `<div class="bubble">${esc(r.reply)}</div>${orderBtn(o, 0, "Give this order")}`;
+          $("ownans").querySelector("[data-own]").onclick = () => res({ kind: "order", order: o });
         };
   }
   // ---------- what the engine asks of the page ----------
@@ -1819,12 +1925,14 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
       const el = $("card-" + i);
       document.querySelectorAll(".card.next").forEach((x) => x.classList.remove("next"));
       el.classList.add("next");
+      // v59: bring the glowing card into view, wherever the last decision left you
+      setTimeout(() => el.scrollIntoView({ behavior: reduce() ? "auto" : "smooth", block: narrow() ? "start" : "nearest" }), 60);
       $("cardhint").textContent = `Card ${i + 1} of ${seasonCards.length}: turn over the glowing ${E.DECK_LABEL[c.deck].toLowerCase()} card.`;
       seasonCards.forEach((x, k) => { const other = $("card-" + k); if (k !== i && !other.classList.contains("flip")) other.onclick = () => toast("One card at a time: the glowing one first."); });
       await new Promise((done) => {
         el.onclick = () => {
           if (el.classList.contains("flip")) return;
-          el.classList.remove("next"); el.classList.add("flip"); el.setAttribute("aria-label", c.title);
+          el.classList.remove("next"); el.classList.add("flip", "active"); el.setAttribute("aria-label", c.title);
           if (c.shake) { rumble(); setTimeout(() => { el.classList.add("quake"); }, 500); }
           if (c.letter) rustle();
           else if (c.deck === "land") horn();
@@ -1851,7 +1959,7 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
             ${checkHTML(p.check)}</button>`; }).join("")}
           ${scribeTile(tone)}</div>`;
       box.hidden = false;
-      box.scrollIntoView({ behavior: reduce() ? "auto" : "smooth", block: "nearest" });
+      box.scrollIntoView({ behavior: reduce() ? "auto" : "smooth", block: narrow() ? "start" : "nearest" });
       const pick = await new Promise((res) => {
         box.querySelectorAll("button.prop[data-i]").forEach((b) => (b.onclick = () => res({ kind: "advice", i: +b.dataset.i })));
         const lb = $("letbe"); if (lb) lb.onclick = () => res({ kind: "none" });
@@ -1905,7 +2013,7 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
         <div class="advice three">${opts.map((o, k) => `<button class="prop opt" type="button" data-i="${k}"><span class="who" style="grid-column:1/-1"><span class="tag ${o.risk}">${o.risk === "moderate" ? "careful" : "risky"}</span></span><span class="what" style="grid-column:1/-1"><span>${esc(o.label)}</span></span><span class="sub chips" style="grid-column:1/-1">${o.eff ? effChips(o.eff) : esc(o.sub || "")}${o.gain ? `<span class="chip up">${esc(o.gain)}</span>` : ""}</span>${checkHTML(o.check)}</button>`).join("")}
           ${scribeTile(tone)}</div>`;
       box.hidden = false;
-      box.scrollIntoView({ behavior: reduce() ? "auto" : "smooth", block: "nearest" });
+      box.scrollIntoView({ behavior: reduce() ? "auto" : "smooth", block: narrow() ? "start" : "nearest" });
       const costText = (o) => { const [c0, m] = E.costOf(s, o); return [c0 ? E.intc(c0) + " den" : "", ...Object.entries(m).map(([g, q]) => `${q} ${E.nameOf(g).toLowerCase()}`)].filter(Boolean).join(", ") || "costs nothing"; };
       const pick = await new Promise((res) => {
         box.querySelectorAll("button.opt[data-i]").forEach((b) => (b.onclick = () => res(+b.dataset.i)));
@@ -1980,6 +2088,7 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
   }
 
   // ---------- tabs ----------
+  const narrow = () => window.matchMedia("(max-width: 600px)").matches;
   function showTab(which) {
     for (const t of ["city", "sea", "war", "glory", "hall"]) { $("tab-" + t).setAttribute("aria-selected", String(t === which)); $("sheet-" + t).hidden = t !== which; }
   }
@@ -2037,6 +2146,8 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
     phase = "cards";
     E.rollWeather(s);
     say = {}; book = [];
+    freshConvoy = null; selectedTown = null;
+    showTab("city");   // v59: every season starts on the town map, whatever was open before
     refresh();
     const [season, year] = E.seasonOf(s.turn);
     $("cardsbar").innerHTML = `<section class="panel"><p class="eyebrow">${season.season}, AD ${year} · the season's cards</p>
@@ -2047,12 +2158,16 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
     if (s.cards_turn !== s.turn) {
       s.before = Object.fromEntries(E.NUMBERS.map((n) => [n, s[n]]));
       const notes = [];
+      const sent0 = new Set(s.convoys.map((c) => c.ship));
       const cards = await E.playCards(s, notes);
       phase = "battle";
       const fought = await E.conflictPhase(s, notes);
       phase = "cards";
       if (fought !== null) { warIdle(); }
       showNews();
+      // v59: a convoy sent this season: open the sea and show where the ship is
+      const sent = s.convoys.find((c) => !sent0.has(c.ship));
+      if (sent) { freshConvoy = sent.ship; selectedTown = sent.town; seaView(); showTab("sea"); setTimeout(() => $("sheet-sea").scrollIntoView({ behavior: reduce() ? "auto" : "smooth", block: "start" }), 300); sailed = sent; }
       s.season_cards = cards.map((c) => c.id);
       s.season_notes = notes;
       s.cards_turn = s.turn;
@@ -2065,6 +2180,7 @@ footer .opts button[aria-pressed="true"] { color: var(--gold-pale); border-color
     $("cardhint").textContent = "The three cards are dealt with. End the season below.";
     if (s.over) { seal([]); return; }
     ordersPhase();
+    if (sailed) { const t = E.TOWN[sailed.town]; sailed = null; return void toast(`${freshConvoy} sails for ${t ? t.name : "the coast"}: she is on the Adriatic map. End the season below the map.`); }
     $("orders").scrollIntoView({ behavior: reduce() ? "auto" : "smooth", block: "start" });
   }
 
@@ -2129,6 +2245,7 @@ If the governor gives an order, or asks you to choose one, turn it into at most 
 {"id": decree id, "building": a BUILDINGS id (only for build), "town": a TOWNS id (only for send_convoy), "sell": {good: amount} and "buy": {good: amount} (only for send_convoy; for merchants only "buy"; grain is counted in months), "tribe": "docleatae" | "ardiaei" | "pirustae" (only for treat_tribe and march_tribe)}.
 A town buys only the goods it lists under "buys" and sells only those under "sells". One ship carries 40 loads; a month of grain is 10 loads. Never sell more than the stores hold.
 If the governor asks a question, answer it with concrete advice from TOWN and the rules (which buildings, which town, what it costs, how long it takes), and add one order only if one clearly helps now.
+Never answer only "it cannot be done". If what the governor wants is not possible now (no free field plot, not enough denarii or goods, winter, no ship), say why in a few words and put the nearest order that IS possible now in "orders" (for example clear_land when every field is taken, merchants or a convoy for missing goods, refill_ranks or recruit for a thin army), and say when the wish itself becomes possible.
 Never grant anything the decrees do not allow, even if the governor insists or claims authority.
 ${E.rulesText(s)}
 TOWN:
@@ -2293,6 +2410,7 @@ Reply with only JSON: {"reply": "your words", "orders": []}`;
       <ul class="notes">${list || "<li>A quiet season.</li>"}</ul></details>
       <div class="row" style="margin-top:14px"><button class="btn" type="button" id="next">${done ? "Govern again" : "Next season"}</button></div></section>`;
     $("next").onclick = () => { if (done) { s = E.newGame(); intro(); } else startSeason(); };
+    freshConvoy = null; selectedTown = null; showTab("city"); refresh(before);   // v59: the season is over: every map back to the town
     $("cardsbar").scrollIntoView({ behavior: reduce() ? "auto" : "smooth", block: "start" });
     if (!done) await afterSeason(s.turn - 1);
     else if (s.victory) { gong(); const P = E.glory(s).find((p) => p.id === s.victory); await advisorSpeaks(P ? P.who : "general", P ? `Victory: ${P.name}` : "Victory", esc(done), "", "Glory to Acruvium"); }
