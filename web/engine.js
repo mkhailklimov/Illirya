@@ -447,14 +447,16 @@
       [{ label: part ? `Fill what we can: ${a + b + c} men` : "Fill the ranks", sub: `${intc(K.cost)} denarii${K.timber ? `, ${K.timber} timber, ${K.iron} iron` : ""}; ${a + b + c} fewer townsmen; loyalty −1` },
        { label: "Leave the ranks thin", sub: `the garrison stays at ${Math.trunc(s.army)}` }], "general");
     if (pick !== 0) return;
-    const t = troopsOf(s);
+    const t = (s.troops = troopsOf(s));   // v59: troopsOf gives a copy; keep it, or the slingers and archers paid for are lost
     s.treasury -= K.cost; s.timber -= K.timber; s.iron -= K.iron; s.people -= a + b + c; s.army += a; t.slingers += b; t.archers += c; s.loyalty -= 1;
     notes.push(`${who(a, b, c)} from the town fill the gaps in the ranks${part ? `; ${who(inf - a, sl - b, ar - c)} still missing` : ""}.`);
   }
   /** Refilling the cohorts (rules v9): townsmen take the places of the fallen, up to the army's best strength; each needs a shield (timber), and a sword and javelins if the army carries them (iron). */
   const REFILL_MAX = 100;
   function refillOf(s) {
-    const n = Math.max(0, Math.min(REFILL_MAX, Math.trunc((s.army_peak || 150) - s.army)));
+    // v59: the goal is the army's best strength, and never less than whole cohorts: 140 men are refilled to 150, not left as "2 cohorts"
+    const goal = Math.max(s.army_peak || 150, Math.ceil(Math.max(0, s.army) / UNIT) * UNIT);
+    const n = Math.max(0, Math.min(REFILL_MAX, Math.trunc(goal - s.army)));
     const k = s.kit || {}, swords = 1 + (k.gladius ? 1 : 0) + (k.pila ? 1 : 0);
     return { n, cost: n * REPLACE_COST + (k.pila ? n : 0), mats: n ? { timber: Math.ceil(n / 10), iron: Math.ceil(n / 10) * swords } : {} };
   }
@@ -499,7 +501,7 @@
       if (["build_ship", "build_warship"].includes(o.id) && berthsUsed(s) + newShips >= berths(s)) { problems.push(berths(s) ? `Epicadus: every berth is taken (${berths(s)} at most, merchant galleys and triremes together, keels on the slipway included).` : "Epicadus: build the harbour first."); return; }
       if (o.id === "build" && o.building === "wonder" && !built(s, "temple")) { problems.push("Tertius: the Sanctuary needs a temple first; the gods are honoured in order."); return; }
       if (o.id === "commission_press" && (s.inventions || []).includes("screw_press")) { problems.push("Nikandros: we already have a screw press."); return; }
-      if (o.id === "refill_ranks" && refillOf(s).n < 5) { problems.push(`Antistius: the cohorts are at full strength (${Math.trunc(s.army)} of ${Math.trunc(s.army_peak || 150)}); there is nobody to replace.`); return; }
+      if (o.id === "refill_ranks" && refillOf(s).n < 5) { problems.push(`Antistius: the cohorts are at full strength (${Math.trunc(s.army)} men, ${unitsOf(s)} cohort${unitsOf(s) === 1 ? "" : "s"}); for more cohorts, recruit new men.`); return; }
       if (o.id === "clear_land" && clearedPlots(s) + (s.clearing || []).length + clears >= FIELD_PLOTS_MAX) { problems.push(`The hillside is used up: at most ${FIELD_PLOTS_MAX} field plots.`); return; }
       if (o.id === "merchants") {
         if (season.sailing === "no") { problems.push("No merchant ships call in winter (mare clausum)."); return; }
@@ -1136,7 +1138,8 @@
     s.militia = { allies: enemy.home ? alliesFor(s) : [] };
     const lead = await ui.battleCall(enemy, battleOdds(s, enemy, defaultPlan(s, enemy, enemy.who), enemy.who).chance);   // "self", the advisor's id, or "gates"
     if (lead === "gates" && canShut(enemy)) return shutGates(s, enemy, notes);
-    const plan = lead === "self" ? await ui.battlePlan(enemy, defaultPlan(s, enemy, "self"), (pl) => battleOdds(s, enemy, pl, "self")) : defaultPlan(s, enemy, lead);
+    // v59: the order of battle is shown whoever leads: an advisor's own deployment, which you may change block by block
+    const plan = await ui.battlePlan(enemy, defaultPlan(s, enemy, lead), (pl) => battleOdds(s, enemy, pl, lead), lead);
     const st = setup(s, enemy, plan, lead), result = fight(s, enemy, st, Math.random);
     const won = result.won;
     await ui.battleDice(enemy, st, result, won, lead);
@@ -1190,9 +1193,10 @@
     }
     if (!s.over && dead) {
       const wounded = Math.round(dead * 1.5), cost = wounded * HEAL_COST;
+      let lostW = 0;
       if (s.treasury >= cost) { s.treasury -= cost; notes.push(`${wounded} wounded are cared for by the surgeons: ${intc(cost)} denarii.`); }
-      else { const paid = Math.max(0, Math.floor(s.treasury / HEAL_COST)), lostW = Math.round((wounded - paid) / 3); s.treasury -= paid * HEAL_COST; s.army = Math.max(0, s.army - lostW); notes.push(`The chest cannot pay the surgeons for all ${wounded} wounded: ${lostW} more die.`); }
-      await refillAfter(s, deadInf, deadSling, deadArch, notes);
+      else { const paid = Math.max(0, Math.floor(s.treasury / HEAL_COST)); lostW = Math.round((wounded - paid) / 3); s.treasury -= paid * HEAL_COST; s.army = Math.max(0, s.army - lostW); notes.push(`The chest cannot pay the surgeons for all ${wounded} wounded: ${lostW} more die.`); }
+      await refillAfter(s, deadInf + lostW, deadSling, deadArch, notes);   // v59: the wounded who die are replaced too
     }
     if (helpers.length) notes.push(`${helpers.join(" and ").replace(/^./, (m) => m.toUpperCase())} go home.`);
     // v49: the reckoning, shown before the judgement: our dead by kind, the wounded, their dead, fled and run down
@@ -1546,7 +1550,7 @@
       if (c.kind === "pirates" || odds < 75) {
         const o = c.kind === "pirates" && !s.warships && s.treasury >= 1200 && berthsUsed(s) < berths(s) ? order("build_warship")
           : c.at === "walls" ? (built(s, "walls") && t.archers < 60 ? order("raise_archers") : order("recruit"))
-          : refillOf(s).n >= 30 ? order("refill_ranks") : s.army < 300 ? order("recruit") : t.slingers < 50 ? order("train_slingers") : order("recruit");
+          : refillOf(s).n >= 20 ? order("refill_ranks") : s.army < 300 ? order("recruit") : t.slingers < 50 ? order("train_slingers") : order("recruit");
         const lead = en.who === "general" ? "Antistius" : ADVISORS[en.who].name.split(" ")[0];
         return { kind: "war", title: `${KIND_NAME[c.kind] || "Enemies"} will come`, text: `I saw ${c.kind === "pirates" ? "black sails on a red sea" : c.kind === "tribes" ? "smoke beyond the mountains" : "wolves in the gorge"}. In ${when(c.turn)}, ${(KIND_NAME[c.kind] || "enemies").toLowerCase()} will come ${AT_NAME[c.at] || "against us"}. As we stand now, ${lead} would win ${odds} times in 100. Forewarned, the men will fight better (+1).`,
           order: o, why: o.id === "build_warship" ? `A trireme in the bay sinks their boats before they land: ${lower(describe(s, o))}.` : c.at === "walls" ? `Man the walls: ${lower(describe(s, o))}.` : `The walls will not help in the fields: ${lower(describe(s, o))}, or be ready to shut the gates.` };
@@ -1934,6 +1938,82 @@
     const [ok, problems] = validate(s, before.concat([{ ...o }]));
     return ok.length === before.length + 1 ? null : problems[problems.length - 1] || "It cannot be done.";
   }
+  /** v59: when an order cannot be given, what can be done instead. The council never only says no:
+   *  [{say, order}] (order null for advice with nothing to order now), best first, at most three, every order checked with canDo. */
+  function insteadOf(s, o) {
+    const out = [], winter = seasonOf(s.turn)[0].sailing === "no";
+    const have = (x) => out.some((p) => p.order && sameOrder(p.order, x));
+    const add = (say, x) => { if (x === null) return; if (x === undefined) { if (say && !out.some((p) => p.say === say)) out.push({ say, order: null }); return; } if (!canDo(s, x) && !have(x)) out.push({ say, order: x }); };
+    const name = (g) => nameOf(g).toLowerCase();
+    const fetch = (g, q) => {   // a good we lack: buy it at the quay, fetch it by ship, or make it at home
+      q = Math.max(1, Math.ceil(q));
+      if (MERCHANT_GOODS.includes(g)) add(`Buy ${q} ${name(g)} from the merchants at the quay.`, merchantOrder(s, { [g]: q }));
+      add(`Send a ship to fetch ${name(g)}.`, buyConvoy(s, { [g]: Math.max(q, 5) }));
+      const home = { timber: "woodcutters", iron: "mine", cloth: "weavers", fleece: "pasture", oil: "olives", wine: "vineyard", fish: "fishery", salt: "saltpans" }[g];
+      if (home && BLD[home]) add(`For the years ahead: ${describe(s, b(home)).toLowerCase()}, and ${name(g)} comes from home.`, b(home));
+      if (winter && !MERCHANT_GOODS.includes(g)) add(`In winter no ship brings ${name(g)}; in spring the merchants and convoys sail again.`);
+    };
+    const money = () => {
+      const sale = sellConvoy(s, ["wine", "oil", "fish", "cloth", "timber", "salt", "fleece"], { wine: FESTIVAL_WINE_KEEP, timber: 20 });
+      add("Sell what the stores hold: the money comes back with the ship.", sale);
+      if (s.tax !== "high") add("Raise the taxes: more silver each season, though the town will grumble.", order("raise_taxes"));
+      add(seasonOf(s.turn)[0].season === "Summer" ? "The harvest taxes come in this summer: the chest fills at the season's end." : "Taxes come in at every season's end: wait a season and try again.");
+    };
+    const lack = (x) => {   // what this order costs that we do not have
+      const [c, mats] = costOf(s, x);
+      if (c > s.treasury) money();
+      for (const [g, q] of Object.entries(mats)) if (q > (s[g] || 0)) fetch(g, q - (s[g] || 0));
+      return c > s.treasury || Object.entries(mats).some(([g, q]) => q > (s[g] || 0));
+    };
+    if (o.id === "build" && BLD[o.building]) {
+      const B = BLD[o.building], full = plotsUsed(s, B.zone) >= zonePlots(s, B.zone);
+      if (B.zone === "field" && full) {
+        const coming = (s.clearing || []).filter((t) => t > s.turn);
+        if (coming.length) { const [sn, yr] = seasonOf(Math.min(...coming)); add(`A new terrace is being cleared on the hillside: it is ready in ${sn.season} AD ${yr}. Plant it then.`); }
+        if (clearedPlots(s) + (s.clearing || []).length < FIELD_PLOTS_MAX) {
+          const cl = order("clear_land"), [c] = costOf(s, cl);
+          if (!canDo(s, cl)) add(`Every field is taken. First clear new terraces on the hillside (${intc(c)} denarii, ready in ${CLEAR_SEASONS} seasons); then ${describe(s, o).toLowerCase()} there.`, cl);
+          else { add(`Every field is taken. Clear new terraces on the hillside first (${intc(c)} denarii); we cannot afford it yet:`); lack(cl); }
+        } else add(`The hillside is used up (${FIELD_PLOTS_MAX} terraces). New land only comes from the tribes: win their goodwill, or their valleys.`);
+        const t = TRIBES.find((x) => !tribeWon(s, x.id));
+        if (t) add(`Treat with the ${t.name}: friendly tribes give us land.`, order("treat_tribe", { tribe: t.id }));
+      } else if (B.zone === "town" && full) {
+        add("Every plot inside the walls is taken. Build in the fields outside the walls, or take land from the tribes.");
+        const t = TRIBES.find((x) => !tribeWon(s, x.id));
+        if (t) add(`Treat with the ${t.name}: their villages bring room.`, order("treat_tribe", { tribe: t.id }));
+      }
+      if (o.building === "wonder") add("The Sanctuary needs a temple first.", b("temple"));
+      lack(o);
+    } else if (o.id === "refill_ranks") {
+      add(`Our cohorts are whole. For a new cohort, recruit 50 men.`, order("recruit"));
+      if (troopsOf(s).slingers < 50) add("Or train slingers from the fishermen.", order("train_slingers"));
+    } else if (["send_convoy", "merchants"].includes(o.id) && winter) {
+      add("No ship sails in winter (mare clausum). Use the winter to build: a ship's keel, or a harbour.", berthsUsed(s) < berths(s) ? order("build_ship") : b("harbour"));
+      add("In spring the convoys and the merchants sail again.");
+    } else if (o.id === "send_convoy" && Math.trunc(s.ships) - shipsAtSea(s) < 1) {
+      add("Every ship is at sea. Lay down a new keel, or wait for the convoy to come home.", order("build_ship"));
+      if (!winter) add("The merchants at the quay sell without a ship of ours.", merchantOrder(s, { grain: 1 }));
+    } else if (["build_ship", "build_warship"].includes(o.id) && berthsUsed(s) >= berths(s)) {
+      add(berths(s) ? "Every berth is taken: a second harbour gives more." : "A ship needs a harbour first.", b("harbour"));
+    } else if (o.id === "march_tribe") {
+      if (seasonOf(s.turn)[0].season === "Winter") add("No one marches into the mountains in winter. Talk to them instead, or march in spring.", o.tribe ? order("treat_tribe", { tribe: o.tribe }) : null);
+      if (s.army < MARCH_MIN_ARMY) { add(`We need ${MARCH_MIN_ARMY} soldiers to march; we have ${Math.trunc(s.army)}.`, refillOf(s).n >= 5 ? order("refill_ranks") : order("recruit")); }
+      lack(o);
+    } else if (["train_slingers", "raise_archers", "raise_cavalry"].includes(o.id) && s.people < 500) {
+      add("The town has too few men to spare. Build houses and the people will come.", b("houses"));
+    } else if (o.id === "raise_taxes" && s.tax === "high") {
+      add("Taxes are already as high as they go. Sell goods by ship instead.", sellConvoy(s, ["wine", "oil", "fish", "cloth"], { wine: FESTIVAL_WINE_KEEP }));
+    } else if (o.id === "lower_taxes" && s.tax === "low") {
+      add("Taxes are already low. To please the town: a festival, or hear their petitions.", order("hold_festival"));
+      add("", order("hear_petitions"));
+    } else if (o.id === "clear_land" && clearedPlots(s) + (s.clearing || []).length >= FIELD_PLOTS_MAX) {
+      const t = TRIBES.find((x) => !tribeWon(s, x.id));
+      add(`The hillside is used up. New land comes from the tribes.`, t ? order("treat_tribe", { tribe: t.id }) : null);
+    } else lack(o);
+    if (!out.some((p) => p.order)) for (const p of suggestions(s)) add(p.say, p.order);
+    for (const p of out) if (!p.say && p.order) p.say = describe(s, p.order) + ".";
+    return out.filter((p) => p.say).slice(0, 4);
+  }
   /** Each advisor's wishes for a card of this tone, best first; the first that can be done is his proposal. */
   function wishes(s, who, tone) {
     const hungry = s.grain < 3;
@@ -1949,7 +2029,7 @@
         tone === "good" ? b("wheat") : b("vineyard"), b("olives"), b("vineyard"), b("wheat"), b("pasture"), sellConvoy(s, ["wine", "oil"], { wine: FESTIVAL_WINE_KEEP })]);
     const landGrab = s.grain < 4.5 && nextTribe && s.army >= MARCH_MIN_ARMY ? order("march_tribe", { tribe: nextTribe.id }) : null;   // v18: hungry, and the tribes have land
     if (who === "general") return tone === "bad"
-      ? [landGrab, refillOf(s).n >= 30 ? order("refill_ranks") : null, s.army < 250 ? order("recruit") : null, order("hang_brigands"), b("walls"), b("barracks")]
+      ? [landGrab, refillOf(s).n >= 20 ? order("refill_ranks") : null, s.army < 250 ? order("recruit") : null, order("hang_brigands"), b("walls"), b("barracks")]
       : [landGrab, crowded && s.army >= MARCH_MIN_ARMY ? order("march_tribe", { tribe: nextTribe.id }) : null, !(s.kit || {}).pila && s.iron >= 12 ? order("arm_pila") : null,
         troopsOf(s).slingers < 50 ? order("train_slingers") : null, s.buildings.some((x) => x.kind === "walls") && troopsOf(s).archers < 60 ? order("raise_archers") : null,
         anyHostile(s) && troopsOf(s).engines < 2 ? order("build_engine") : null, troopsOf(s).cavalry < 10 && s.treasury > 4000 ? order("raise_cavalry") : null, b("walls"), b("barracks"), s.army < 300 ? order("recruit") : null, s.iron < 8 ? b("mine") : null, order("hang_brigands")];
@@ -2465,8 +2545,9 @@
   const PATTERNS = [
     ["raise_taxes", /\b(raise|increase|higher|up|double)\b[^.,;]*\btax|\btax\w*\b[^.,;]*\b(up|higher|raise|increase)/],
     ["lower_taxes", /\b(lower|reduce|cut|ease|less)\b[^.,;]*\btax|\btax\w*\b[^.,;]*\b(down|lower|cut)/],
+    ["refill_ranks", /\b(refill\w*|replenish\w*|reinforce\w*|top up|fill (up )?(the )?(ranks|gaps|cohorts?)|replace the fallen)\b|пополн/],   // v59
     ["dismiss", /\b(dismiss|disband|discharge|send home)\b/],
-    ["recruit", /\b(recruit|hire|levy|enlist|raise (an )?army|more (soldiers|men|troops))\b/],
+    ["recruit", /набер|набор|рекрут|наня|\b(recruit|hire|levy|enlist|raise (an )?army|more (soldiers|men|troops))\b/],
     ["hang_brigands", /\b(hang|execut\w*|crucif\w*|brigands?|bandits?|criminals?|thieves)\b/],
     ["hear_petitions", /\b(petitions?|hear the people|judge\w*|judgement|court|assizes)\b/],
     ["build_ship", /\b(keel|(build|lay down|construct|new)\b[^.,;]*\b(ship|galley|boat)s?)\b/],
@@ -2478,18 +2559,18 @@
     ["visit_temple", /\b(sacrific\w*|pray\w*|offering|visit\b[^.,;]*\btemple|go to the temple)\b/],
     ["hold_festival", /\b(festival|games|feast|celebrat\w*|holiday)\b/],
     ["merchants", /\b(merchants?|at the quay)\b/],
-    ["clear_land", /\b(clear\w*|new fields?|scrub)\b/],
+    ["clear_land", /\b(clear\w*|new fields?|new land|scrub|plough\w*|plow\w*|till\w*|break (new )?ground)\b|вспах|распах|расчист|нов\S* (пол|земл)/],
     ["send_convoy", /\b(convoy|sail|trade with|sell|buy|export|import|epidaurum|salona|aquileia|dyrrachium|brundisium)\b/],
   ];
-  const BUILD_VERB = /\b(build|construct|plant|found|erect|lay out|dig|open|expand|establish|set up|start|make)\b/;
+  const BUILD_VERB = /\b(build|construct|plant|found|erect|lay out|dig|open|expand|establish|set up|start|make)\b|постро|посад|посей|засад|засе|залож|возвед/;
   const BUILD_WORDS = [
-    ["harbour", /\b(harbou?rs?|port|docks?|quay|berths?)\b/], ["houses", /\b(houses?|homes?|residential|dwellings?|insula\w*|housing)\b/],
-    ["market", /\b(market\w*|trading district|trade district|merchants' quarter)\b/], ["temple", /\b(temples?|shrine)\b/],
-    ["barracks", /\bbarracks?\b/], ["baths", /\bbaths?\b/], ["walls", /\b(walls?|towers?|fortif\w*)\b/],
-    ["weavers", /\b(weav\w*|looms?|textiles?|cloth)\b/], ["fishery", /\b(fisher\w*|fishing)\b/], ["saltpans", /\b(salt ?pans?|salterns?|salt works)\b/],
-    ["pasture", /\b(pastures?|sheep|wool|flocks?)\b/], ["olives", /\b(olives?|olive groves?)\b/], ["vineyard", /\b(vine\w*|grapes?)\b/],
-    ["woodcutters", /\b(woodcutter\w*|lumber|logging|timber|forest)\b/], ["mine", /\b(mines?|iron)\b/],
-    ["wheat", /\b(terraces?|wheat|farmland|fields?|farms?)\b/],
+    ["harbour", /\b(harbou?rs?|port|docks?|quay|berths?)\b|порт|гаван/], ["houses", /\b(houses?|homes?|residential|dwellings?|insula\w*|housing)\b|дом|жиль/],
+    ["market", /\b(market\w*|trading district|trade district|merchants' quarter)\b|рын/], ["temple", /\b(temples?|shrine)\b|храм/],
+    ["barracks", /\bbarracks?\b|казарм/], ["baths", /\bbaths?\b/], ["walls", /\b(walls?|towers?|fortif\w*)\b|стен/],
+    ["weavers", /\b(weav\w*|looms?|textiles?|cloth)\b/], ["fishery", /\b(fisher\w*|fishing)\b|рыбо|рыбн/], ["saltpans", /\b(salt ?pans?|salterns?|salt works)\b/],
+    ["pasture", /\b(pastures?|sheep|wool|flocks?)\b|пастбищ|овц|овеч/], ["olives", /\b(olives?|olive groves?)\b|олив/], ["vineyard", /\b(vine\w*|grapes?)\b|виноград|лоз/],
+    ["woodcutters", /\b(woodcutter\w*|lumber|logging|timber|forest)\b|лесоруб/], ["mine", /\b(mines?|iron)\b|рудник|шахт/],
+    ["wheat", /\b(terraces?|wheat|farmland|fields?|farms?)\b|пшениц|пол[яе]\b/],
   ];
   const GOOD_WORDS = [["grain", /\b(grain|wheat|corn)\b/], ["wine", /\bwine\b/], ["oil", /\b(olive )?oil\b/], ["fish", /\bfish\b/],
     ["cloth", /\b(cloth|textiles?)\b/], ["fleece", /\b(fleece|wool)\b/], ["timber", /\b(timber|wood|logs?)\b/], ["salt", /\bsalt\b/],
@@ -2560,7 +2641,7 @@
     sailing, abilityState, updateMoods, applyDecrees, resolve, clampAndCheck, wordParse, fmt, intc, pct, housing, berths, shipsAtSea,
     plotsUsed, effectsText, num, parseList, nameOf, unitOf, buildingState, listText, playCards, proposals, canDo, giveOrder, cardTone,
     TRIBES, TRIBE, tribeState, tribeWon, hostile, clearedPlots, tribalPlots, emperorOf, gambleOf, suggestions, score, END_TURN, GOV_AGE0, govAge, keepName, judgement, hasJustCause, GOODWILL_MAX, marchTribe, hordeComes, BASE_ADVISORS, SKILLS, shortName, syncCouncil, ageCouncil,
-    stateText, rulesText, sanitizeOrder, MARCH_MIN_ARMY, tribeOdds, HOSTILE_SEASONS, checkFor, chanceOf, DIE_OF,
+    stateText, rulesText, sanitizeOrder, insteadOf, MARCH_MIN_ARMY, tribeOdds, HOSTILE_SEASONS, checkFor, chanceOf, DIE_OF,
     CITY, conflictPhase, migrate, fleetNames, reputation, refillOf, INVENTIONS, inventionsOf, DENSITY, densityOf, REBELLION_BELOW, loyaltyParts, canShut, SHUT, AT_NAME, foresee, harvestForecast, berthsUsed, SHIPS_MAX, TRIREME_UPKEEP, glory, GLORY_NEED, soldiersOf, tribesWon, battleOdds, defaultPlan, makeEnemy, unitsOf, LANES, UNIT, BATTLE_DC, forces, troopsOf, XP_MAX, CUT,
     tributeInfo, muster, setup, choicePair, villagesGiven, FIELD, laneAt, domainOf, MELEE_ROUNDS, MACHINES_MAX, GROUND_TEXT, missileOf,
   };
